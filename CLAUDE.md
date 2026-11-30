@@ -51,7 +51,7 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 | `og-md.jpg` | Imagen de vista previa al compartir el link (1200×630). Se referencia con dirección completa en las etiquetas `og:` / `twitter:` del `<head>` (dominio de producción `gym-app-five-khaki.vercel.app`; si cambia el dominio, actualizarlas). |
 | `logo-md.jpg` | Logo "MD" dorado (pantalla de ingreso, `.login-logo-img`). Está en `ASSETS` del SW. |
 | `icon-md-192.png`, `icon-md-512.png`, `apple-touch-icon-md.png` | Íconos de la PWA, favicon e ícono de iPhone (180 px). Si se cambia el ícono, **cambiar también el nombre del archivo** (así Android detecta el cambio y actualiza el acceso directo): el logo MD centrado sobre negro (zona segura para íconos *maskable*). |
-| `supabase/configurar.sql` | SQL a correr en el SQL Editor de Supabase (idempotente): RLS de todas las tablas, trigger de alta de alumnos, trigger que limita cambios del alumno, columnas `ejercicios.orden` y `clientes.avatar`, bucket privado `sesion-archivos` y sus permisos. |
+| `supabase/configurar.sql` | SQL a correr en el SQL Editor de Supabase (idempotente): RLS de todas las tablas, trigger de alta de alumnos, trigger que limita cambios del alumno, columnas `ejercicios.orden`, `clientes.avatar` y `biblioteca_ejercicios.grupo`, bucket privado `sesion-archivos` y sus permisos. |
 | `README.md` | Solo dice `# gym-app`. |
 
 **Despliegue:** push a `main` → Vercel despliega automáticamente (según el dueño del repo; la config de Vercel no está en el repo, así que el auto-deploy en sí es **(no verificado)** desde el código). No hay paso de build ni tests automáticos.
@@ -122,7 +122,10 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 - Copiar/planificar: `openCopySheet` → `rutCopiarDia`, `rutCopiarSemana` (lunes a domingo), `rutCargarPlantilla`; usan `rutInsertarCopias` y `rutGetOrCreateRutina`. Copian sin lo registrado por el alumno.
 - Novedades (Clientes, últimos 7 días): `pCargarNovedades` (logs + comentarios + `sesion_archivos`), `pRenderNovedades`, `pMarcarNovedadesVistas` (`localStorage` `nov_vistas`), `pIrANovedad`; punto dorado en la pestaña Clientes (`.has-badge`).
 - Sesiones/feedback: `rutLoadSesionesAlumno`, `rutRenderFeedback`.
-- Biblioteca: `rutRenderBiblioteca`, `addToBiblioteca`, `deleteBib`.
+- Biblioteca: `rutRenderBiblioteca` (chips por grupo `#bib-chips`, filtro `bibFiltro`, selector de grupo por ejercicio), `addToBiblioteca` (con `#bib-grupo`), `bibCambiarGrupo`, `deleteBib`.
+  - **Grupos musculares**: `GRUPOS` (Pecho, Espalda, Hombros, Bíceps, Tríceps, Piernas, Core, Aceleraciones y desaceleraciones, Pliometría, Coordinación, Aeróbicos, Otros — los eligió el dueño). `grupoDe(b)` = `b.grupo` (columna `biblioteca_ejercicios.grupo`) → si no, override local `localStorage` `bib_grupos` → si no, `grupoAuto(nombre)` (regex `GRUPO_REGLAS`, el orden importa). `bibColExists()` detecta la columna; `bibMigrarGrupos` sube los overrides locales una vez que existe.
+  - Sugeridos: `BIB_SUGERIDOS` (78 ejercicios por grupo), `openSugeridos` / `sumarSugeridos` (inserta solo los que faltan, en una sola consulta).
+- **Armado rápido** (botón "Rápido" en la rutina del día): `openArmadoRapido` → hoja `#quick-modal` con chips por grupo (`qrRenderChips`, con contador de elegidos), buscador global, selección múltiple numerada en orden (`qrToggle`, `qrSel`), series para todos (`#qr-series`) y `qrAgregar` (usa `rutInsertarCopias`; precarga el peso de la última vez con `pGetLoadHistory`).
 - **Plantillas (funciones `pl*`)** (≈3037–3126): estado `plData`, `plEjs`, `plClientes`, `plEditingId`. `plRender` (entrada a la pantalla), `plLoad`, `plRenderEx`, `plSetEx`, `plAc` / `plPick` (autocompletado desde biblioteca), `plAddEx`, `plDelEx`, `plRenderClientes`, `plToggleCli`, `plRenderList`, `plReset`, `plEdit`, `plSave`, `plDelete`, `plEsc` (escape HTML).
 
 ### JS — Init, Timer y SW (≈3140–3578)
