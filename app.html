@@ -3971,7 +3971,7 @@ function openArmadoRapido(){
     <input class="p-search" id="qr-busca" placeholder="Buscar en todos los grupos…" oninput="qrBusca=this.value;qrRenderLista()" autocomplete="off">
     <div id="qr-lista"></div>
     <div class="qr-foot">
-      <div class="qr-series"><label for="qr-series">Series x reps</label><input class="form-input" id="qr-series" value="3x10" autocomplete="off"></div>
+      <div class="qr-series"><label for="qr-series">Si no hay registro</label><input class="form-input" id="qr-series" value="3x10" autocomplete="off"></div>
       <button class="btn-primary-p" id="qr-ok" onclick="qrAgregar()" disabled>Elegí ejercicios</button>
       <button class="btn-cancel-p" onclick="closeArmadoRapido()">Cerrar</button>
     </div>`;
@@ -3988,18 +3988,49 @@ function qrRenderLista(){
   const q=_norm(qrBusca.trim());
   const items=pBiblioteca.filter(b=>q?_norm(b.nombre).includes(q):grupoDe(b)===qrGrupo).sort((a,b)=>a.nombre.localeCompare(b.nombre));
   document.getElementById('qr-lista').innerHTML=items.map(b=>{const i=qrSel.indexOf(b.id);
-    return `<button class="qr-item${i>=0?' sel':''}" onclick="qrToggle(${b.id})"><span class="qr-check">${i>=0?i+1:''}</span><span class="qr-name">${escHtml(b.nombre)}${q?`<small>${escHtml(grupoDe(b))}</small>`:''}</span>${b.link_youtube?'<span class="i i-play qr-yt"></span>':''}</button>`;}).join('')||'<div class="empty">No hay ejercicios.</div>';
+    return `<button class="qr-item${i>=0?' sel':''}" onclick="qrToggle(${b.id})"><span class="qr-check">${i>=0?i+1:''}</span><span class="qr-name">${escHtml(b.nombre)}${qrInfo(b,q)}</span>${b.link_youtube?'<span class="i i-play qr-yt"></span>':''}</button>`;}).join('')||'<div class="empty">No hay ejercicios.</div>';
   const ok=document.getElementById('qr-ok');
   ok.disabled=!qrSel.length;ok.textContent=qrSel.length?`Agregar ${qrSel.length} ejercicio${qrSel.length>1?'s':''}`:'Elegí ejercicios';
 }
+function qrInfo(b,q){
+  const u=qrUltimaCarga(rutCurrentClientId,b.nombre);
+  const ult=u.series||u.peso?'Última: '+[u.series,u.peso?u.peso+' kg':''].filter(Boolean).join(' · '):'';
+  const txt=[q?grupoDe(b):'',ult].filter(Boolean).join(' · ');
+  return txt?`<small>${escHtml(txt)}</small>`:'';
+}
 function qrToggle(id){const i=qrSel.indexOf(id);if(i>=0)qrSel.splice(i,1);else qrSel.push(id);qrRenderChips();qrRenderLista();}
+// Lo que hizo el alumno la última vez en ese ejercicio: series x reps y peso.
+// Series: cuántas cargó; reps: "3x10" si fueron iguales, "3x10-9-8" si variaron.
+// Si no cargó reps, usa las series que tenía indicadas ese día (o la última vez que se le dio ese ejercicio).
+function qrUltimaCarga(cid,nombre){
+  const n=nombre.toLowerCase();
+  const h=pGetLoadHistory(cid,nombre,1)[0]||null;
+  let series=null;
+  if(h&&h.series_realizadas){
+    const ex=pAllEjercicios.find(e=>e.id===h.ejercicio_id);
+    let partes=h.series_realizadas.split(/\s\|\|?\s/).map(x=>x.trim()).filter(Boolean);
+    if(ex&&isBiserie(ex)){const {nombreA}=parseBiserie(ex);const pre=nombreA.toLowerCase()===n?'A-':'B-';partes=partes.filter(x=>x.startsWith(pre));}
+    const reps=partes.map(x=>{const m=x.match(/(\d+(?:[.,]\d+)?)\s*reps/i);return m?m[1]:null;}).filter(Boolean);
+    if(reps.length)series=reps.length+'x'+(reps.every(r=>r===reps[0])?reps[0]:reps.join('-'));
+  }
+  if(!series){
+    const ind=e=>{if(isCircuit(e))return null;if(isBiserie(e)){const {nombreA,nombreB,dataA,dataB}=parseBiserie(e);return nombreA.toLowerCase()===n?dataA.series:nombreB.toLowerCase()===n?dataB.series:null;}return e.nombre.toLowerCase()===n?e.series:null;};
+    const exLog=h&&pAllEjercicios.find(e=>e.id===h.ejercicio_id);
+    series=(exLog&&ind(exLog))||null;
+    if(!series){
+      const prev=pAllEjercicios.filter(e=>String(e._clientId)===String(cid)&&ind(e)).sort((a,b)=>(b.fecha_sesion||'').localeCompare(a.fecha_sesion||'')||b.id-a.id)[0];
+      series=prev?ind(prev):null;
+    }
+  }
+  return {series:series||null,peso:h&&h.peso_usado?h.peso_usado:null};
+}
 async function qrAgregar(){
   if(!qrSel.length)return;
-  const series=document.getElementById('qr-series').value.trim()||null;
+  const seriesDefecto=document.getElementById('qr-series').value.trim()||null;
   const cid=rutCurrentClientId;
   const origen=qrSel.map(id=>pBiblioteca.find(b=>b.id===id)).filter(Boolean).map(b=>{
-    const h=pGetLoadHistory(cid,b.nombre,1); // peso de la última vez, como en "+ Ejercicio"
-    return {nombre:b.nombre,series,peso:h.length&&h[0].peso_usado?h[0].peso_usado:null,link_youtube:b.link_youtube||null};
+    const u=qrUltimaCarga(cid,b.nombre); // series, reps y peso de la última vez; si no hay, las de "Series x reps"
+    return {nombre:b.nombre,series:u.series||seriesDefecto,peso:u.peso,link_youtube:b.link_youtube||null};
   });
   const ok=document.getElementById('qr-ok');ok.disabled=true;ok.textContent='Agregando…';
   try{
