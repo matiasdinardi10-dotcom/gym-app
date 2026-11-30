@@ -927,6 +927,37 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .rut-clip-btns button:only-child { grid-column:1 / -1; }
 .rut-clip-paste { background:var(--gold); color:#0B0B0B; border:none; }
 .rut-clip-next { background:transparent; color:var(--gold); border:1px solid var(--gold); }
+
+/* ════ GRUPOS / ARMADO RÁPIDO ════ */
+.grp-chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:2px 0 10px; }
+.grp-chips::-webkit-scrollbar { display:none; }
+.grp-chip { flex-shrink:0; min-height:36px; padding:6px 12px; border-radius:20px; border:1px solid var(--border-strong); background:transparent; color:var(--text2); font-size:13px; cursor:pointer; white-space:nowrap; }
+.grp-chip small { font-family:var(--font-mono); font-size:10px; opacity:0.7; }
+.grp-chip.active { background:var(--gold); color:#0B0B0B; border-color:var(--gold); font-weight:600; }
+.grp-badge { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; border-radius:9px; background:var(--gold); color:#0B0B0B; font-size:10px; margin-left:4px; }
+.grp-chip.active .grp-badge { background:#0B0B0B; color:var(--gold); }
+.bib-meta { display:flex; align-items:center; gap:10px; margin-top:4px; flex-wrap:wrap; }
+.bib-grp-sel { background:var(--bg2); color:var(--text2); border:1px solid var(--border); border-radius:14px; padding:3px 8px; font-size:12px !important; max-width:220px; }
+.bib-sug-btn { border:1px solid var(--gold); background:transparent; color:var(--gold); border-radius:14px; padding:4px 10px; font-size:11px; cursor:pointer; text-transform:none; letter-spacing:0; font-family:var(--font-body); }
+.sug-row { display:flex; align-items:center; gap:10px; padding:10px 2px; border-bottom:1px solid var(--border); font-size:14px; }
+.sug-row input { width:20px; height:20px; accent-color:var(--gold); }
+.sug-row small { margin-left:auto; color:var(--text2); font-family:var(--font-mono); font-size:11px; }
+.btn-add-quick { font-size:11px; padding:5px 12px; border-radius:20px; border:none; background:var(--gold); color:#0B0B0B; cursor:pointer; white-space:nowrap; font-weight:700; display:inline-flex; align-items:center; gap:4px; }
+.rut-add-btns { flex-wrap:wrap; justify-content:flex-end; }
+.quick-sheet { display:flex; flex-direction:column; max-height:92vh; }
+#qr-lista { flex:1; overflow-y:auto; min-height:120px; margin:4px 0; }
+.qr-item { width:100%; display:flex; align-items:center; gap:12px; padding:10px 6px; border:none; border-bottom:1px solid var(--border); background:transparent; color:var(--text); text-align:left; cursor:pointer; font-size:15px; min-height:52px; }
+.qr-item.sel { background:var(--gold-soft); }
+.qr-check { width:26px; height:26px; border-radius:50%; border:2px solid var(--border-strong); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12px; font-weight:700; }
+.qr-item.sel .qr-check { background:var(--gold); border-color:var(--gold); color:#0B0B0B; }
+.qr-name { flex:1; min-width:0; }
+.qr-name small { display:block; font-size:11px; color:var(--text2); }
+.qr-yt { color:#E0524A; }
+.qr-foot { border-top:1px solid var(--border); padding-top:10px; }
+.qr-series { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.qr-series label { font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text2); white-space:nowrap; }
+.qr-series .form-input { margin:0; }
+#p-screen-biblioteca select.form-input { color:var(--text); }
 </style>
 </head>
 <body>
@@ -1189,6 +1220,7 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
           <div class="rut-day-sub"><span id="rut-prog-total">0</span> elementos programados</div>
         </div>
         <div class="rut-add-btns" id="rut-add-btns">
+          <button class="btn-add-quick" onclick="openArmadoRapido()"><span class="i i-zap"></span> Rápido</button>
           <button class="btn-add-ex" onclick="openExModal()">+ Ejercicio</button>
           <button class="btn-add-circuit" onclick="openCircuitModal()">+ Circuito</button>
         </div>
@@ -1222,10 +1254,12 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
       <div class="section-title">Agregar ejercicio</div>
       <input class="form-input" id="bib-nombre" placeholder="Nombre del ejercicio" />
       <input class="form-input" id="bib-yt" placeholder="Link de YouTube" />
+      <select class="form-input" id="bib-grupo"></select>
       <button class="btn-green-p" onclick="addToBiblioteca()">+ Guardar en biblioteca</button>
     </div>
     <div class="p-section">
-      <div class="section-title">Ejercicios guardados</div>
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Ejercicios guardados</span><button class="bib-sug-btn" onclick="openSugeridos()"><span class="i i-plus"></span> Sumar sugeridos</button></div>
+      <div class="grp-chips" id="bib-chips"></div>
       <div id="bib-list"><div class="loading">Cargando…</div></div>
     </div>
   </div>
@@ -1386,6 +1420,8 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 <input type="file" id="file-input" accept="image/*,video/*" multiple onchange="aHandleFileUpload(event)" style="display:none" />
 <div class="toast" id="toast"></div>
 <div id="cli-modal" class="sheet-overlay" onclick="if(event.target===this)closeClientPicker()"><div class="sheet" id="cli-sheet"></div></div>
+<div id="quick-modal" class="sheet-overlay" onclick="if(event.target===this)closeArmadoRapido()"><div class="sheet quick-sheet" id="quick-sheet"></div></div>
+<div id="sug-modal" class="sheet-overlay" onclick="if(event.target===this)closeSugeridos()"><div class="sheet" id="sug-sheet"></div></div>
 <div id="copy-modal" class="sheet-overlay" onclick="if(event.target===this)closeCopySheet()"><div class="sheet" id="copy-sheet"></div></div>
 
 <script>
@@ -3809,15 +3845,169 @@ async function saveCircuit(){
 }
 
 // RESTO PROFE
+// ════ GRUPOS MUSCULARES (Biblioteca y Armado rápido) ════
+const GRUPOS=['Pecho','Espalda','Hombros','Bíceps','Tríceps','Piernas','Core','Aceleraciones y desaceleraciones','Pliometría','Coordinación','Aeróbicos','Otros'];
+const GRUPO_CORTO={'Aceleraciones y desaceleraciones':'Acel. / Desacel.'};
+function grupoCorto(g){return GRUPO_CORTO[g]||g;}
+function _norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+// Clasifica por el nombre (el orden importa: lo más específico primero)
+const GRUPO_REGLAS=[
+  ['Aceleraciones y desaceleraciones',/aceler|desacel|sprint|frenad|cambio de direc|arranque|salida/],
+  ['Pliometría',/salto|saltar|pliom|box jump|drop jump|jump squat|valla|cmj|rebote|bound/],
+  ['Coordinación',/coordin|escalera|ladder|skipping|talones|cono|agilidad|reaccion|equilibrio|propiocep|taping/],
+  ['Core',/plancha|abdom|crunch|core|rueda|pallof|dead bug|bird dog|russian|hollow|elevacion de piernas|toes to bar|oblicuo|lumbar|superman/],
+  ['Aeróbicos',/bici|cinta|trote|correr|carrera|ergometr|eliptic|burpee|jumping jack|escalador|soga|cuerda|assault|aerobic|cardio|natacion|caminata|spinning/],
+  ['Piernas',/sentadilla|squat|prensa|estocada|zancada|bulgara|cuadricep|isquio|femoral|gemelo|pantorrilla|gluteo|hip thrust|puente|rumano|step ?up|sillon|extension de rodilla|camilla|aductor|abductor|pierna|goblet|copa/],
+  ['Bíceps',/curl|bicep|martillo|predicador/],
+  ['Tríceps',/tricep|extension de codo|frances|patada|press cerrado|fondo|copa a una mano|rompecraneo/],
+  ['Hombros',/hombro|militar|vuelo|elevacion(es)? (lateral|frontal)|face ?pull|arnold|pajaro|deltoid|press de hombro|encogimiento/],
+  ['Espalda',/jalon|remo|dominada|pull|espalda|dorsal|peso muerto|hiperextension|serrucho/],
+  ['Pecho',/pecho|banca|bench|apertura|pec ?deck|peck|flexion|push ?up|cruce|pectoral|press inclinado|press declinado/],
+];
+function grupoAuto(nombre){const n=_norm(nombre);for(const [g,re] of GRUPO_REGLAS){if(re.test(n))return g;}return 'Otros';}
+function bibColExists(){return pBiblioteca.length>0&&('grupo' in pBiblioteca[0]);}
+function bibGruposLocales(){try{return JSON.parse(localStorage.getItem('bib_grupos')||'{}');}catch(e){return {};}}
+function grupoDe(b){
+  if(b.grupo&&GRUPOS.includes(b.grupo))return b.grupo;
+  const loc=bibGruposLocales()[b.id];if(loc&&GRUPOS.includes(loc))return loc;
+  return grupoAuto(b.nombre);
+}
+// Si la columna ya existe, pasa a la base los grupos que estaban solo en este teléfono (una vez)
+let _bibMigrado=false;
+async function bibMigrarGrupos(){
+  if(_bibMigrado||!bibColExists())return;_bibMigrado=true;
+  const loc=bibGruposLocales();const ids=Object.keys(loc);if(!ids.length)return;
+  for(const id of ids){const b=pBiblioteca.find(x=>String(x.id)===id);if(b&&!b.grupo){try{await dbPatch('biblioteca_ejercicios',b.id,{grupo:loc[id]});b.grupo=loc[id];}catch(e){}}}
+  try{localStorage.removeItem('bib_grupos');}catch(e){}
+}
+let bibFiltro='Todos';
+function grupoOptions(sel,conAuto){return (conAuto?'<option value="">Grupo: automático</option>':'')+GRUPOS.map(g=>`<option value="${g}" ${g===sel?'selected':''}>${g}</option>`).join('');}
 function rutRenderBiblioteca(){
-  if(!pBiblioteca.length){document.getElementById('bib-list').innerHTML='<div class="empty">Tu biblioteca está vacía.</div>';return;}
-  document.getElementById('bib-list').innerHTML=pBiblioteca.map(b=>`<div class="bib-item"><div><div class="bib-name">${b.nombre}</div>${b.link_youtube?`<div style="font-size:11px;margin-top:3px"><a href="${b.link_youtube}" target="_blank" style="color:#E0524A;text-decoration:none"><span class="i i-play"></span> Ver video</a></div>`:''}</div><button class="bib-delete" onclick="deleteBib(${b.id})">✕</button></div>`).join('');
+  bibMigrarGrupos();
+  const selG=document.getElementById('bib-grupo');if(selG&&!selG.options.length)selG.innerHTML=grupoOptions('',true);
+  const chips=document.getElementById('bib-chips');const list=document.getElementById('bib-list');
+  if(!pBiblioteca.length){chips.innerHTML='';list.innerHTML='<div class="empty">Tu biblioteca está vacía. Tocá "Sumar sugeridos" para arrancar.</div>';return;}
+  const cuenta={};pBiblioteca.forEach(b=>{const g=grupoDe(b);cuenta[g]=(cuenta[g]||0)+1;});
+  chips.innerHTML=['Todos',...GRUPOS.filter(g=>cuenta[g])].map(g=>`<button class="grp-chip${bibFiltro===g?' active':''}" onclick="bibFiltro='${g}';rutRenderBiblioteca()">${escHtml(grupoCorto(g))} <small>${g==='Todos'?pBiblioteca.length:cuenta[g]}</small></button>`).join('');
+  const items=pBiblioteca.filter(b=>bibFiltro==='Todos'||grupoDe(b)===bibFiltro).slice().sort((a,b)=>GRUPOS.indexOf(grupoDe(a))-GRUPOS.indexOf(grupoDe(b))||a.nombre.localeCompare(b.nombre));
+  list.innerHTML=items.map(b=>`<div class="bib-item"><div style="min-width:0;flex:1"><div class="bib-name">${escHtml(b.nombre)}</div>
+    <div class="bib-meta"><select class="bib-grp-sel" onchange="bibCambiarGrupo(${b.id},this.value)" aria-label="Grupo">${grupoOptions(grupoDe(b))}</select>${b.link_youtube?`<a href="${escHtml(b.link_youtube)}" target="_blank" style="color:#E0524A;text-decoration:none;font-size:11px"><span class="i i-play"></span> Video</a>`:''}</div></div>
+    <button class="bib-delete" onclick="deleteBib(${b.id})" aria-label="Eliminar">✕</button></div>`).join('')||'<div class="empty">No hay ejercicios en este grupo.</div>';
+}
+async function bibCambiarGrupo(id,grupo){
+  const b=pBiblioteca.find(x=>x.id===id);if(!b)return;
+  if(bibColExists()){
+    try{await dbPatch('biblioteca_ejercicios',id,{grupo});b.grupo=grupo;showToast('Grupo: '+grupo);}catch(e){showToast('No se pudo guardar el grupo',true);}
+  }else{
+    const loc=bibGruposLocales();loc[id]=grupo;try{localStorage.setItem('bib_grupos',JSON.stringify(loc));}catch(e){}
+    showToast('Grupo: '+grupo+' (en este teléfono)');
+  }
+  rutRenderBiblioteca();
 }
 async function addToBiblioteca(){
   const nombre=document.getElementById('bib-nombre').value.trim();if(!nombre){showToast('Escribí el nombre',true);return;}
   let yt=document.getElementById('bib-yt').value.trim();if(yt&&!yt.startsWith('http'))yt='https://'+yt;
-  try{const res=await dbPost('biblioteca_ejercicios',{nombre,link_youtube:yt||null});pBiblioteca.push(res[0]);document.getElementById('bib-nombre').value='';document.getElementById('bib-yt').value='';rutRenderBiblioteca();showToast(nombre+' guardado ✓');}catch(e){showToast('Error',true);}
+  const grupo=document.getElementById('bib-grupo')?.value||'';
+  const body={nombre,link_youtube:yt||null};if(grupo&&bibColExists())body.grupo=grupo;
+  try{
+    const res=await dbPost('biblioteca_ejercicios',body);const nuevo=res[0];pBiblioteca.push(nuevo);
+    if(grupo&&!bibColExists()){const loc=bibGruposLocales();loc[nuevo.id]=grupo;try{localStorage.setItem('bib_grupos',JSON.stringify(loc));}catch(e){}}
+    document.getElementById('bib-nombre').value='';document.getElementById('bib-yt').value='';document.getElementById('bib-grupo').value='';
+    rutRenderBiblioteca();showToast(nombre+' guardado en '+grupoDe(nuevo)+' ✓');
+  }catch(e){showToast('Error',true);}
 }
+
+// ── Ejercicios sugeridos por grupo (se suman solo los que no estén) ──
+const BIB_SUGERIDOS={
+  'Pecho':['Press banca con barra','Press banca con mancuernas','Press inclinado con mancuernas','Aperturas con mancuernas','Cruce de poleas','Flexiones de brazos','Peck deck'],
+  'Espalda':['Dominadas','Jalón al pecho','Remo con barra','Remo con mancuerna a una mano','Remo en polea baja','Pullover en polea','Peso muerto'],
+  'Hombros':['Press militar con barra','Press de hombros con mancuernas','Elevaciones laterales','Elevaciones frontales','Pájaros','Face pull','Press Arnold'],
+  'Bíceps':['Curl con barra','Curl alternado con mancuernas','Curl martillo','Curl en banco predicador','Curl en polea'],
+  'Tríceps':['Extensión de tríceps en polea','Press francés','Fondos en paralelas','Patada de tríceps','Press cerrado','Extensión de tríceps sobre la cabeza'],
+  'Piernas':['Sentadilla con barra','Sentadilla copa','Prensa 45°','Estocadas','Sentadilla búlgara','Peso muerto rumano','Hip thrust','Extensión de rodilla en máquina','Curl femoral','Elevación de gemelos'],
+  'Core':['Plancha frontal','Plancha lateral','Dead bug','Bird dog','Pallof press','Rueda abdominal','Elevación de piernas colgado','Russian twist'],
+  'Aceleraciones y desaceleraciones':['Sprint 10 m','Sprint 20 m','Aceleración desde posición de 3 apoyos','Aceleración y frenado en 5 m','Desaceleración en 3 pasos','Cambio de dirección 5-10-5','Salida reactiva a estímulo'],
+  'Pliometría':['Salto al cajón','Salto con contramovimiento (CMJ)','Saltos de vallas','Drop jump','Saltos laterales','Saltos en un pie','Salto horizontal'],
+  'Coordinación':['Escalera de coordinación','Skipping','Talones a la glúteo','Desplazamientos entre conos','Equilibrio en un pie','Reacción a estímulo visual'],
+  'Aeróbicos':['Bicicleta','Cinta','Remo ergómetro','Elíptica','Soga','Burpees','Jumping jacks','Escalador'],
+};
+function openSugeridos(){
+  const ya=new Set(pBiblioteca.map(b=>_norm(b.nombre)));
+  document.getElementById('sug-sheet').innerHTML=`<div class="sheet-title">Sumar sugeridos</div>
+    <div class="sheet-note" style="margin-bottom:0.5rem">Elegí los grupos: se agregan a tu biblioteca solo los ejercicios que todavía no tenés (sin video; después les podés poner el link).</div>
+    ${Object.entries(BIB_SUGERIDOS).map(([g,l])=>{const faltan=l.filter(n=>!ya.has(_norm(n))).length;return `<label class="sug-row"><input type="checkbox" value="${g}" ${faltan?'checked':'disabled'}><span>${escHtml(g)}</span><small>${faltan?faltan+' nuevos':'ya los tenés'}</small></label>`;}).join('')}
+    <button class="btn-primary-p" style="margin-top:0.8rem" id="sug-ok" onclick="sumarSugeridos()">Agregar a la biblioteca</button>
+    <button class="btn-cancel-p" onclick="closeSugeridos()">Cancelar</button>`;
+  document.getElementById('sug-modal').classList.add('open');
+}
+function closeSugeridos(){document.getElementById('sug-modal').classList.remove('open');}
+async function sumarSugeridos(){
+  const grupos=[...document.querySelectorAll('#sug-sheet input[type=checkbox]:checked')].map(c=>c.value);
+  const ya=new Set(pBiblioteca.map(b=>_norm(b.nombre)));
+  const filas=[];grupos.forEach(g=>BIB_SUGERIDOS[g].forEach(n=>{if(!ya.has(_norm(n))){ya.add(_norm(n));filas.push({nombre:n,link_youtube:null,...(bibColExists()?{grupo:g}:{})});}}));
+  if(!filas.length){showToast('No hay ejercicios nuevos para sumar');closeSugeridos();return;}
+  const btn=document.getElementById('sug-ok');btn.disabled=true;btn.textContent='Agregando…';
+  try{
+    const res=await dbPost('biblioteca_ejercicios',filas); // una sola consulta para todos
+    pBiblioteca.push(...res);
+    if(!bibColExists()){const loc=bibGruposLocales();res.forEach(r=>{const g=Object.keys(BIB_SUGERIDOS).find(k=>BIB_SUGERIDOS[k].some(n=>_norm(n)===_norm(r.nombre)));if(g)loc[r.id]=g;});try{localStorage.setItem('bib_grupos',JSON.stringify(loc));}catch(e){}}
+    closeSugeridos();rutRenderBiblioteca();showToast(`${res.length} ejercicios agregados ✓`);
+  }catch(e){console.error(e);btn.disabled=false;btn.textContent='Agregar a la biblioteca';showToast('Error al agregar',true);}
+}
+
+// ════ ARMADO RÁPIDO: elegir varios ejercicios por grupo y cargarlos de una ════
+let qrGrupo=null,qrSel=[],qrBusca='';
+function openArmadoRapido(){
+  if(!rutCurrentClientId){showToast('Elegí un alumno',true);return;}
+  if(!pBiblioteca.length){showToast('Tu biblioteca está vacía: sumá ejercicios en Biblioteca',true);return;}
+  qrSel=[];qrBusca='';
+  const cuenta={};pBiblioteca.forEach(b=>{const g=grupoDe(b);cuenta[g]=(cuenta[g]||0)+1;});
+  qrGrupo=qrGrupo&&cuenta[qrGrupo]?qrGrupo:GRUPOS.find(g=>cuenta[g]);
+  const cl=pClientes.find(c=>String(c.id)===String(rutCurrentClientId));
+  const fecha=new Date(rutSelectedDate+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'});
+  document.getElementById('quick-sheet').innerHTML=`<div class="sheet-title">Armado rápido</div>
+    <div class="sheet-note" style="margin:-0.4rem 0 0.6rem">${escHtml(cl?cl.nombre:'')} · ${escHtml(fecha)}</div>
+    <div class="grp-chips" id="qr-chips"></div>
+    <input class="p-search" id="qr-busca" placeholder="Buscar en todos los grupos…" oninput="qrBusca=this.value;qrRenderLista()" autocomplete="off">
+    <div id="qr-lista"></div>
+    <div class="qr-foot">
+      <div class="qr-series"><label for="qr-series">Series x reps</label><input class="form-input" id="qr-series" value="3x10" autocomplete="off"></div>
+      <button class="btn-primary-p" id="qr-ok" onclick="qrAgregar()" disabled>Elegí ejercicios</button>
+      <button class="btn-cancel-p" onclick="closeArmadoRapido()">Cerrar</button>
+    </div>`;
+  qrRenderChips();qrRenderLista();
+  document.getElementById('quick-modal').classList.add('open');
+}
+function closeArmadoRapido(){document.getElementById('quick-modal').classList.remove('open');}
+function qrRenderChips(){
+  const cuenta={};pBiblioteca.forEach(b=>{const g=grupoDe(b);cuenta[g]=(cuenta[g]||0)+1;});
+  const sel={};qrSel.forEach(id=>{const b=pBiblioteca.find(x=>x.id===id);if(b){const g=grupoDe(b);sel[g]=(sel[g]||0)+1;}});
+  document.getElementById('qr-chips').innerHTML=GRUPOS.filter(g=>cuenta[g]).map(g=>`<button class="grp-chip${qrGrupo===g&&!qrBusca?' active':''}" onclick="qrGrupo='${g}';qrBusca='';document.getElementById('qr-busca').value='';qrRenderChips();qrRenderLista()">${escHtml(grupoCorto(g))}${sel[g]?` <b class="grp-badge">${sel[g]}</b>`:''}</button>`).join('');
+}
+function qrRenderLista(){
+  const q=_norm(qrBusca.trim());
+  const items=pBiblioteca.filter(b=>q?_norm(b.nombre).includes(q):grupoDe(b)===qrGrupo).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  document.getElementById('qr-lista').innerHTML=items.map(b=>{const i=qrSel.indexOf(b.id);
+    return `<button class="qr-item${i>=0?' sel':''}" onclick="qrToggle(${b.id})"><span class="qr-check">${i>=0?i+1:''}</span><span class="qr-name">${escHtml(b.nombre)}${q?`<small>${escHtml(grupoDe(b))}</small>`:''}</span>${b.link_youtube?'<span class="i i-play qr-yt"></span>':''}</button>`;}).join('')||'<div class="empty">No hay ejercicios.</div>';
+  const ok=document.getElementById('qr-ok');
+  ok.disabled=!qrSel.length;ok.textContent=qrSel.length?`Agregar ${qrSel.length} ejercicio${qrSel.length>1?'s':''}`:'Elegí ejercicios';
+}
+function qrToggle(id){const i=qrSel.indexOf(id);if(i>=0)qrSel.splice(i,1);else qrSel.push(id);qrRenderChips();qrRenderLista();}
+async function qrAgregar(){
+  if(!qrSel.length)return;
+  const series=document.getElementById('qr-series').value.trim()||null;
+  const cid=rutCurrentClientId;
+  const origen=qrSel.map(id=>pBiblioteca.find(b=>b.id===id)).filter(Boolean).map(b=>{
+    const h=pGetLoadHistory(cid,b.nombre,1); // peso de la última vez, como en "+ Ejercicio"
+    return {nombre:b.nombre,series,peso:h.length&&h[0].peso_usado?h[0].peso_usado:null,link_youtube:b.link_youtube||null};
+  });
+  const ok=document.getElementById('qr-ok');ok.disabled=true;ok.textContent='Agregando…';
+  try{
+    const n=await rutInsertarCopias(origen,cid,rutSelectedDate);
+    closeArmadoRapido();rutBuildCalStrip();rutRenderDay();showToast(`${n} ejercicio(s) agregados ✓`);
+  }catch(e){console.error(e);ok.disabled=false;ok.textContent=`Agregar ${qrSel.length} ejercicios`;showToast('Error al agregar',true);}
+}
+
 async function deleteBib(id){if(!confirm('¿Eliminar de la biblioteca?'))return;try{await dbDelete('biblioteca_ejercicios',id);pBiblioteca=pBiblioteca.filter(b=>b.id!==id);rutRenderBiblioteca();showToast('Eliminado');}catch(e){showToast('Error',true);}}
 // ════ SELECTOR DE ALUMNO CON FOTO (Rutinas) ════
 function cliAvatarHtml(c){return `<span class="cli-av">${avatarValido(c.avatar)?avatarInner(c.avatar,c.nombre):`<span class="av-ini">${escHtml(initials(c.nombre||'?'))}</span>`}</span>`;}

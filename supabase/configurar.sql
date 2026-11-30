@@ -9,13 +9,14 @@
 --      La clave pública de la app ya no alcanza para leer datos: hace falta estar logueado.
 --   2. Alta automática del alumno en "clientes" cuando se registra.
 --   3. Columna "orden" en ejercicios (el alumno ve el orden que arma el profe).
---   4. Columna "avatar" en clientes (solo guarda el avatar/emoji elegido, nunca fotos).
+--   4. Columna "avatar" en clientes (avatar, emoji o foto de perfil) y "grupo" en la biblioteca.
 --   5. Espacio PRIVADO para videos (bucket "sesion-archivos", máx. 50 MB por archivo).
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── Columnas nuevas ─────────────────────────────────────────────────────────
 alter table public.ejercicios add column if not exists orden integer;
 alter table public.clientes  add column if not exists avatar text;
+alter table public.biblioteca_ejercicios add column if not exists grupo text; -- grupo muscular (Pecho, Espalda, …)
 
 -- ── Quién es quién ──────────────────────────────────────────────────────────
 -- El profe se reconoce por el email de su cuenta (el mismo que usa la app).
