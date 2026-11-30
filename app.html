@@ -945,7 +945,10 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .btn-add-quick { font-size:11px; padding:5px 12px; border-radius:20px; border:none; background:var(--gold); color:#0B0B0B; cursor:pointer; white-space:nowrap; font-weight:700; display:inline-flex; align-items:center; gap:4px; }
 .rut-add-btns { flex-wrap:wrap; justify-content:flex-end; }
 .quick-sheet { display:flex; flex-direction:column; max-height:92vh; }
-#qr-lista { flex:1; overflow-y:auto; min-height:120px; margin:4px 0; }
+.quick-sheet > * { flex-shrink:0; }
+.quick-sheet .grp-chips { flex-wrap:wrap; overflow:visible; gap:8px; padding:2px 0 14px; }
+.quick-sheet #qr-busca { margin-bottom:0.6rem; }
+#qr-lista { flex:1 1 auto; flex-shrink:1 !important; overflow-y:auto; min-height:140px; margin:4px 0; }
 .qr-item { width:100%; display:flex; align-items:center; gap:12px; padding:10px 6px; border:none; border-bottom:1px solid var(--border); background:transparent; color:var(--text); text-align:left; cursor:pointer; font-size:15px; min-height:52px; }
 .qr-item.sel { background:var(--gold-soft); }
 .qr-check { width:26px; height:26px; border-radius:50%; border:2px solid var(--border-strong); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12px; font-weight:700; }
