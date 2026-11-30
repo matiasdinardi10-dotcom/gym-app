@@ -944,6 +944,9 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .sug-row small { margin-left:auto; color:var(--text2); font-family:var(--font-mono); font-size:11px; }
 .btn-add-quick { font-size:11px; padding:5px 12px; border-radius:20px; border:none; background:var(--gold); color:#0B0B0B; cursor:pointer; white-space:nowrap; font-weight:700; display:inline-flex; align-items:center; gap:4px; }
 .rut-add-btns { flex-wrap:wrap; justify-content:flex-end; }
+.circ-grp-chips { flex-wrap:wrap; overflow:visible; gap:8px; padding:2px 0 10px; }
+.circ-grp-lista { max-height:240px; overflow-y:auto; margin:0 0 14px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:0 6px; }
+.circ-grp-lista .qr-check .i { width:14px; height:14px; }
 .quick-sheet { display:flex; flex-direction:column; max-height:92vh; }
 .quick-sheet > * { flex-shrink:0; }
 .quick-sheet .grp-chips { flex-wrap:wrap; overflow:visible; gap:8px; padding:2px 0 14px; }
@@ -1391,6 +1394,9 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
       <h2>Agregar circuito</h2>
       <input class="form-input" id="circ-f-nombre" placeholder="Nombre del circuito (ej: Circuito aeróbico)" />
       <textarea class="form-input" style="resize:none;min-height:70px" id="circ-f-modalidad" placeholder="Modalidad de trabajo (ej: 3 vueltas · 40seg trabajo / 20seg descanso)"></textarea>
+      <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;font-family:var(--font-display)">Elegir por grupo muscular</div>
+      <div class="grp-chips circ-grp-chips" id="circ-grp-chips"></div>
+      <div id="circ-grp-lista" class="circ-grp-lista" style="display:none"></div>
       <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;font-family:var(--font-display)">Ejercicios del circuito</div>
       <div class="circuit-modal-items" id="circ-items-list"></div>
       <button class="btn-add-item" onclick="addCircuitItemField()">+ Agregar ejercicio al circuito</button>
@@ -3761,6 +3767,7 @@ function openCircuitModal(){
   circuitItemCount=0;
   for(const k in circuitItemYt) delete circuitItemYt[k];
   addCircuitItemField();addCircuitItemField();addCircuitItemField();
+  circGrupo=null;circGrpRender();
 }
 function closeCircuitModal(){document.getElementById('circuit-modal').classList.remove('open');}
 
@@ -3812,6 +3819,36 @@ function selectCircuitItem(id, nombre, yt){
 function removeCircuitItem(id){
   document.getElementById(`circ-item-${id}`)?.remove();
   delete circuitItemYt[id];
+  circGrpRender();
+}
+
+// ── Circuito: elegir ejercicios por grupo muscular (tocar = sumar al circuito; tocar de nuevo = sacar) ──
+let circGrupo=null;
+function circFieldIds(){return [...document.querySelectorAll('#circ-items-list .circuit-modal-item')].map(d=>(d.id.match(/circ-item-(\d+)/)||[])[1]).filter(Boolean);}
+function circNombres(){return circFieldIds().map(id=>_norm((document.getElementById(`circ-item-name-${id}`)?.value||'').trim())).filter(Boolean);}
+function circGrpRender(){
+  const chips=document.getElementById('circ-grp-chips');if(!chips)return;
+  const cuenta={};pBiblioteca.forEach(b=>{const g=grupoDe(b);cuenta[g]=(cuenta[g]||0)+1;});
+  const usados=circNombres();const sel={};
+  pBiblioteca.forEach(b=>{if(usados.includes(_norm(b.nombre))){const g=grupoDe(b);sel[g]=(sel[g]||0)+1;}});
+  const grupos=GRUPOS.filter(g=>cuenta[g]);
+  chips.innerHTML=grupos.length?grupos.map((g,i)=>`<button type="button" class="grp-chip${circGrupo===g?' active':''}" onclick="circGrupo=circGrupo===GRUPOS[${GRUPOS.indexOf(g)}]?null:GRUPOS[${GRUPOS.indexOf(g)}];circGrpRender()">${escHtml(grupoCorto(g))}${sel[g]?` <b class="grp-badge">${sel[g]}</b>`:''}</button>`).join(''):'<div class="sheet-note">Tu biblioteca está vacía.</div>';
+  const lista=document.getElementById('circ-grp-lista');
+  if(!circGrupo){lista.style.display='none';lista.innerHTML='';return;}
+  const items=pBiblioteca.filter(b=>grupoDe(b)===circGrupo).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  lista.innerHTML=items.map(b=>{const on=usados.includes(_norm(b.nombre));
+    return `<button type="button" class="qr-item${on?' sel':''}" onclick="circGrpToggle(${b.id})"><span class="qr-check">${on?'<span class="i i-check"></span>':''}</span><span class="qr-name">${escHtml(b.nombre)}</span>${b.link_youtube?'<span class="i i-play qr-yt"></span>':''}</button>`;}).join('');
+  lista.style.display='block';
+}
+function circGrpToggle(bid){
+  const b=pBiblioteca.find(x=>x.id===bid);if(!b)return;
+  const ids=circFieldIds();const n=_norm(b.nombre);
+  const ya=ids.find(id=>_norm((document.getElementById(`circ-item-name-${id}`)?.value||'').trim())===n);
+  if(ya){removeCircuitItem(ya);return;}
+  let libre=ids.find(id=>!(document.getElementById(`circ-item-name-${id}`)?.value||'').trim());
+  if(!libre){addCircuitItemField();libre=String(circuitItemCount);}
+  selectCircuitItem(libre,b.nombre,b.link_youtube||'');
+  circGrpRender();
 }
 
 // Cerrar autocomplete al tocar fuera
