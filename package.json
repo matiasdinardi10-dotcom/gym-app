@@ -1,8 +1,0 @@
-{
-  "name": "md-pro-training",
-  "private": true,
-  "description": "Solo para la función de avisos (api/). La app (app.html) no usa dependencias.",
-  "dependencies": {
-    "web-push": "3.6.7"
-  }
-}
