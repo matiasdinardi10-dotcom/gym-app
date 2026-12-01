@@ -965,6 +965,16 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .qr-series .form-input { margin:0; }
 #p-screen-biblioteca select.form-input { color:var(--text); }
 
+.pg-record { display:flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--gold); border-radius:var(--radius); padding:12px 14px; margin-bottom:0.8rem; }
+.pg-record > .i { width:26px; height:26px; color:var(--gold); flex-shrink:0; }
+.pg-record-val { font-family:var(--font-display); font-size:28px; line-height:0.95; color:var(--gold); }
+.pg-record-lbl { font-family:var(--font-mono); font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text2); margin-top:4px; }
+.metric-tabs { margin-bottom:0.8rem; }
+.pg-row { grid-template-columns:64px 84px 1fr !important; gap:6px; align-items:start; }
+.pg-ser { font-family:var(--font-mono); font-size:11px; color:var(--text2); line-height:1.5; }
+.pg-nota { font-family:var(--font-body); font-style:italic; margin-top:3px; color:var(--text2); }
+.pg-search-item { padding:11px 14px; font-size:14px; border-bottom:1px solid var(--border); cursor:pointer; }
+.pg-search-item.active { color:var(--gold); background:var(--gold-soft); }
 /* ════ FONDO CON FOTO + TRANSICIONES RÁPIDAS ════ */
 /* Foto de fondo difuminada y oscurecida (fondo-md.jpg ya viene difuminada; capa fija detrás de todo) */
 html { background:var(--bg); }
@@ -1110,9 +1120,15 @@ button:active, .nav-btn:active { transform:scale(0.96); }
       <button class="period-tab" onclick="aPeriod(this,'6m')">6 MESES</button>
       <button class="period-tab" onclick="aPeriod(this,'all')">TODO</button>
     </div>
+    <div id="pg-record"></div>
+    <div class="period-tabs metric-tabs">
+      <button class="metric-tab period-tab active" onclick="aMetric(this,'peso')">Peso</button>
+      <button class="metric-tab period-tab" onclick="aMetric(this,'reps')">Reps</button>
+      <button class="metric-tab period-tab" onclick="aMetric(this,'rm')">1RM est.</button>
+    </div>
     <div class="progress-stats" id="progress-stats"></div>
     <div class="chart-card">
-      <div class="chart-title"><div class="chart-dot"></div>Peso máximo por sesión (kg)</div>
+      <div class="chart-title"><div class="chart-dot"></div><span id="pg-chart-title">Peso máximo por sesión (kg)</span></div>
       <div id="chart-weight-wrap"></div>
     </div>
     <div id="log-table-wrap"></div>
@@ -1156,11 +1172,6 @@ button:active, .nav-btn:active { transform:scale(0.96); }
       </div>
     </div>
 
-    <!-- Días completados calendario -->
-    <div style="padding:0 1.25rem 1.25rem">
-      <div style="font-family:var(--font-display);font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Actividad reciente</div>
-      <div id="a-perfil-calendar" style="display:flex;flex-wrap:wrap;gap:4px"></div>
-    </div>
 
     <!-- Info -->
     <div style="margin:0 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1rem">
@@ -2060,15 +2071,6 @@ function aRenderPerfil(){
   document.getElementById('a-perfil-streak').textContent=streak;
   const logDates=new Set(aLogs.map(l=>l.fecha));
   document.getElementById('a-perfil-total').textContent=logDates.size;
-  const cal=document.getElementById('a-perfil-calendar');
-  const today=new Date();let html='';
-  for(let i=69;i>=0;i--){
-    const d=new Date(today);d.setDate(today.getDate()-i);
-    const ds=localDateStr(d);
-    const hasLog=logDates.has(ds);const isToday=ds===TODAY;
-    html+=`<div title="${ds}" style="width:14px;height:14px;border-radius:3px;background:${hasLog?'var(--green)':isToday?'rgba(201,162,39,0.2)':'rgba(255,255,255,0.06)'};${isToday&&!hasLog?'border:1px solid var(--green);':''}"></div>`;
-  }
-  cal.innerHTML=html;
 }
 
 function aShowHome(){aSwitchTab('inicio');}
@@ -2910,126 +2912,149 @@ function restRowHtml(){
 }
 
 // PROGRESS ALUMNO
-function aPeriod(btn,p){aProgressPeriod=p;document.querySelectorAll('.period-tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');aRenderProgressChart();}
-function aGetExercisesWithLogs(){
-  const exIds=new Set(aLogs.filter(l=>l.peso_usado).map(l=>l.ejercicio_id));const result=[];
-  exIds.forEach(id=>{const ex=aEjercicios.find(e=>e.id===id&&!isCircuit(e));if(ex)result.push(ex);});
-  aLogs.forEach(l=>{if(!l.peso_usado&&l.series_realizadas&&l.series_realizadas.includes('kg')){const ex=aEjercicios.find(e=>e.id===l.ejercicio_id&&!isCircuit(e));if(ex&&!result.find(r=>r.id===ex.id))result.push(ex);}});
-  return result;
+// Cada día el profe crea un ejercicio nuevo (otro id), así que el progreso se agrupa por NOMBRE del ejercicio.
+// aProgressExId guarda la clave del nombre (normalizada). Métrica: 'peso' | 'reps' | 'rm' (1RM estimado, fórmula de Epley).
+let aProgressMetric='peso',aProgressData=null;
+function _pgKey(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');}
+function _pgNum(t,re){const m=t.match(re);return m?parseFloat(m[1].replace(',','.')):null;}
+// Arma { clave: {nombre, puntos:[{fecha,peso,reps,rm,series,rpe,nota}]} } con un punto por fecha
+function aProgresoPorEjercicio(){
+  const exById={};aEjercicios.forEach(e=>{exById[e.id]=e;});
+  const out={};
+  const sumar=(nombre,fecha,partes,log,pesoLog)=>{
+    nombre=(nombre||'').trim();if(!nombre)return;
+    let peso=null,reps=null,rm=null;
+    partes.forEach(t=>{const w=_pgNum(t,/(\d+(?:[.,]\d+)?)\s*kg/i);const r=_pgNum(t,/(\d+(?:[.,]\d+)?)\s*reps?\b/i);
+      if(w!==null&&w>0&&(peso===null||w>peso))peso=w;
+      if(r!==null&&r>0&&(reps===null||r>reps))reps=r;
+      if(w>0&&r>0){const e1=w*(1+r/30);if(rm===null||e1>rm)rm=e1;}});
+    if(peso===null&&pesoLog){const w=parseFloat(String(pesoLog).replace(',','.'));if(!isNaN(w)&&w>0)peso=w;}
+    if(peso===null&&reps===null)return;
+    const k=_pgKey(nombre);const g=out[k]||(out[k]={nombre,puntos:{}});
+    const pt=g.puntos[fecha]||(g.puntos[fecha]={fecha,peso:null,reps:null,rm:null,series:[],rpe:log.rpe||'',nota:log.nota||''});
+    if(peso!==null&&(pt.peso===null||peso>pt.peso))pt.peso=peso;
+    if(reps!==null&&(pt.reps===null||reps>pt.reps))pt.reps=reps;
+    if(rm!==null&&(pt.rm===null||rm>pt.rm))pt.rm=rm;
+    pt.series.push(...partes);
+  };
+  aLogs.forEach(l=>{
+    const ex=exById[l.ejercicio_id];if(!ex||isCircuit(ex)||!l.fecha)return;
+    const partes=(l.series_realizadas||'').split(/\s\|\|?\s/).map(x=>x.trim()).filter(Boolean);
+    if(isBiserie(ex)){const {nombreA,nombreB}=parseBiserie(ex);
+      sumar(nombreA,l.fecha,partes.filter(x=>x.startsWith('A-')).map(x=>x.slice(2)),l,null);
+      sumar(nombreB,l.fecha,partes.filter(x=>x.startsWith('B-')).map(x=>x.slice(2)),l,null);
+    }else sumar(ex.nombre,l.fecha,partes,l,l.peso_usado);
+  });
+  Object.values(out).forEach(g=>{g.puntos=Object.values(g.puntos).sort((a,b)=>a.fecha.localeCompare(b.fecha));g.ultima=g.puntos[g.puntos.length-1].fecha;});
+  return out;
 }
+// Peso máximo de un registro (lo usan los récords)
 function aExtractWeight(log){
   let maxW=null;
   if(log.peso_usado){const w=parseFloat(log.peso_usado);if(!isNaN(w)&&w>0)maxW=w;}
   if(log.series_realizadas){const m=log.series_realizadas.match(/(\d+(?:\.\d+)?)\s*kg/gi);if(m){const serMax=Math.max(...m.map(x=>parseFloat(x)));if(!isNaN(serMax)&&serMax>0&&(maxW===null||serMax>maxW))maxW=serMax;}}
   return maxW;
 }
-function aGetFilteredLogs(exId){
+function aPgLista(){return Object.entries(aProgressData||{}).sort((a,b)=>b[1].ultima.localeCompare(a[1].ultima)||a[1].nombre.localeCompare(b[1].nombre));}
+function aPeriod(btn,p){aProgressPeriod=p;document.querySelectorAll('.period-tab:not(.metric-tab)').forEach(t=>t.classList.remove('active'));btn.classList.add('active');aRenderProgressChart();}
+// Si el ejercicio no tiene datos de la métrica elegida (ej. dominadas sin kg), pasa a una que tenga
+function aPgAutoMetric(){
+  const g=aProgressData&&aProgressData[aProgressExId];if(!g)return;
+  if(g.puntos.some(p=>p[aProgressMetric]!==null))return;
+  const m=['peso','reps','rm'].find(k=>g.puntos.some(p=>p[k]!==null));if(!m)return;
+  aProgressMetric=m;document.querySelectorAll('.metric-tab').forEach(t=>t.classList.toggle('active',t.getAttribute('onclick').includes("'"+m+"'")));
+}
+function aMetric(btn,m){aProgressMetric=m;document.querySelectorAll('.metric-tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');aRenderProgressChart();}
+function aPgChips(){
+  document.getElementById('ex-chips').innerHTML=aPgLista().map(([k,g],i)=>`<div class="ex-chip ${k===aProgressExId?'active':''}" onclick="aSelectProgressEx(${i})">${escHtml(g.nombre)}</div>`).join('');
+}
+function aBuildProgressView(){
+  aProgressData=aProgresoPorEjercicio();const lista=aPgLista();
+  if(!lista.length){document.getElementById('ex-chips').innerHTML='<div style="color:var(--text2);font-size:13px;padding:8px 0">No hay datos de progreso aún.</div>';document.getElementById('progress-stats').innerHTML='';document.getElementById('pg-record').innerHTML='';document.getElementById('chart-weight-wrap').innerHTML='<div class="chart-empty"><div class="chart-empty-icon"><span class="i i-chart-line"></span></div>Registrá tus series (kg y reps) para ver tu progreso.</div>';document.getElementById('log-table-wrap').innerHTML='';return;}
+  if(!aProgressExId||!aProgressData[aProgressExId])aProgressExId=lista[0][0];
+  aPgChips();aPgAutoMetric();aRenderProgressChart();
+}
+function aFilterProgressChips(q){
+  const results=document.getElementById('ex-search-results');
+  if(!q||q.trim()===''){results.style.display='none';return;}
+  const nq=_pgKey(q);const lista=aPgLista();
+  const filtered=lista.map((x,i)=>[x,i]).filter(([[k,g]])=>k.includes(nq));
+  results.innerHTML=filtered.length?filtered.map(([[k,g],i])=>`<div class="pg-search-item${k===aProgressExId?' active':''}" onclick="aSelectProgressEx(${i});document.getElementById('ex-search').value='';document.getElementById('ex-search-results').style.display='none'">${escHtml(g.nombre)}</div>`).join(''):`<div style="padding:12px 14px;font-size:13px;color:var(--text2)">Sin resultados para "${escHtml(q)}"</div>`;
+  results.style.display='block';
+}
+// Cerrar dropdown al tocar fuera
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.ex-selector-wrap')){const r=document.getElementById('ex-search-results');if(r)r.style.display='none';}
+});
+function aSelectProgressEx(i){
+  const x=aPgLista()[i];if(!x)return;aProgressExId=x[0];aPgChips();aPgAutoMetric();
+  setTimeout(()=>{const chip=document.querySelector('.ex-chip.active');if(chip)chip.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});},50);
+  aRenderProgressChart();
+}
+function _pgFmt(v,m){if(v===null||v===undefined)return '—';const r=Math.round(v*10)/10;return m==='reps'?r+'':r+' kg';}
+function _pgFecha(f,larga){return new Date(f+'T00:00:00').toLocaleDateString('es-UY',larga?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'});}
+function aRenderProgressChart(){
+  const g=aProgressData&&aProgressData[aProgressExId];if(!g)return;
+  // Récord de siempre (no depende del período)
+  const conPeso=g.puntos.filter(p=>p.peso!==null);
+  const rec=conPeso.length?conPeso.reduce((a,b)=>b.peso>=a.peso?b:a):null;
+  const recReps=g.puntos.filter(p=>p.reps!==null).reduce((a,b)=>!a||b.reps>=a.reps?b:a,null);
+  document.getElementById('pg-record').innerHTML=rec
+    ?`<div class="pg-record"><span class="i i-trophy"></span><div><div class="pg-record-val">${_pgFmt(rec.peso,'peso')}</div><div class="pg-record-lbl">Peso máximo · ${escHtml(_pgFecha(rec.fecha,true))}</div></div></div>`
+    :(recReps?`<div class="pg-record"><span class="i i-trophy"></span><div><div class="pg-record-val">${recReps.reps} reps</div><div class="pg-record-lbl">Máximo de reps · ${escHtml(_pgFecha(recReps.fecha,true))}</div></div></div>`:'');
+  // Período
   const now=new Date();let cutoff=new Date(0);
   if(aProgressPeriod==='1m'){cutoff=new Date(now);cutoff.setMonth(now.getMonth()-1);}
   else if(aProgressPeriod==='3m'){cutoff=new Date(now);cutoff.setMonth(now.getMonth()-3);}
   else if(aProgressPeriod==='6m'){cutoff=new Date(now);cutoff.setMonth(now.getMonth()-6);}
-  const cs=localDateStr(cutoff);
-  return aLogs.filter(l=>l.ejercicio_id===exId&&l.fecha>=cs).sort((a,b)=>a.fecha.localeCompare(b.fecha));
-}
-function aBuildProgressView(){
-  const exWithLogs=aGetExercisesWithLogs();
-  if(!exWithLogs.length){document.getElementById('ex-chips').innerHTML='<div style="color:var(--text2);font-size:13px;padding:8px 0">No hay datos de progreso aún.</div>';document.getElementById('progress-stats').innerHTML='';document.getElementById('chart-weight-wrap').innerHTML='<div class="chart-empty"><div class="chart-empty-icon"><span class="i i-chart-line"></span></div>Registrá pesos para ver tu progreso.</div>';document.getElementById('log-table-wrap').innerHTML='';return;}
-  if(!aProgressExId||!exWithLogs.find(e=>e.id===aProgressExId))aProgressExId=exWithLogs[0].id;
-  document.getElementById('ex-chips').innerHTML=exWithLogs.map(ex=>`<div class="ex-chip ${ex.id===aProgressExId?'active':''}" onclick="aSelectProgressEx(${ex.id},this)">${ex.nombre}</div>`).join('');
-  aRenderProgressChart();
-}
-function aFilterProgressChips(q){
-  const results=document.getElementById('ex-search-results');
-  const exWithLogs=aGetExercisesWithLogs();
-  if(!q||q.trim()===''){results.style.display='none';return;}
-  const filtered=exWithLogs.filter(ex=>ex.nombre.toLowerCase().includes(q.toLowerCase()));
-  if(!filtered.length){
-    results.innerHTML=`<div style="padding:12px 14px;font-size:13px;color:var(--text2)">Sin resultados para "${q}"</div>`;
-    results.style.display='block';return;
-  }
-  results.innerHTML=filtered.map(ex=>`
-    <div onclick="aSelectFromSearch(${ex.id})"
-      style="padding:11px 14px;font-size:14px;color:${ex.id===aProgressExId?'var(--green)':'var(--text)'};
-      background:${ex.id===aProgressExId?'rgba(201,162,39,0.08)':'transparent'};
-      border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s"
-      onmouseover="this.style.background='rgba(201,162,39,0.06)'"
-      onmouseout="this.style.background='${ex.id===aProgressExId?'rgba(201,162,39,0.08)':'transparent'}'">
-      ${ex.nombre}
-    </div>`).join('');
-  results.style.display='block';
-}
-
-function aSelectFromSearch(exId){
-  aProgressExId=exId;
-  document.getElementById('ex-search').value='';
-  document.getElementById('ex-search-results').style.display='none';
-  // Actualizar chips y marcar el seleccionado
-  const exWithLogs=aGetExercisesWithLogs();
-  document.getElementById('ex-chips').innerHTML=exWithLogs.map(ex=>
-    `<div class="ex-chip ${ex.id===exId?'active':''}" onclick="aSelectProgressEx(${ex.id},this)">${ex.nombre}</div>`
-  ).join('');
-  // Scroll al chip activo
-  setTimeout(()=>{
-    const chip=document.querySelector('.ex-chip.active');
-    if(chip)chip.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
-  },50);
-  aRenderProgressChart();
-}
-
-// Cerrar dropdown al tocar fuera
-document.addEventListener('click',e=>{
-  if(!e.target.closest('.ex-selector-wrap')){
-    const r=document.getElementById('ex-search-results');
-    if(r)r.style.display='none';
-  }
-});
-function aSelectProgressEx(exId,el){aProgressExId=exId;document.querySelectorAll('.ex-chip').forEach(c=>c.classList.remove('active'));el.classList.add('active');aRenderProgressChart();}
-function aRenderProgressChart(){
-  if(!aProgressExId)return;
-  const filteredLogs=aGetFilteredLogs(aProgressExId);
-  const dataPoints=filteredLogs.map(l=>({fecha:l.fecha,peso:aExtractWeight(l),log:l})).filter(p=>p.peso!==null);
+  const cs=localDateStr(cutoff);const m=aProgressMetric;
+  const pts=g.puntos.filter(p=>p.fecha>=cs&&p[m]!==null).map(p=>({fecha:p.fecha,peso:Math.round(p[m]*10)/10,log:p}));
+  const lbl={peso:'Peso máximo por sesión (kg)',reps:'Reps máximas por sesión',rm:'1RM estimado por sesión (kg)'}[m];
+  document.getElementById('pg-chart-title').textContent=lbl;
   const statsEl=document.getElementById('progress-stats');
-  if(!dataPoints.length){statsEl.innerHTML='';document.getElementById('chart-weight-wrap').innerHTML='<div class="chart-empty"><div class="chart-empty-icon"><span class="i i-chart-line"></span></div>Sin datos en este período.</div>';document.getElementById('log-table-wrap').innerHTML='';return;}
-  const weights=dataPoints.map(p=>p.peso);const maxWeight=Math.max(...weights);const lastWeight=weights[weights.length-1];const firstWeight=weights[0];const improvement=lastWeight-firstWeight;
-  const allWeights=aLogs.filter(l=>l.ejercicio_id===aProgressExId).map(l=>aExtractWeight(l)).filter(w=>w!==null);
-  const allTimeMax=allWeights.length?Math.max(...allWeights):maxWeight;const isPR=maxWeight>=allTimeMax;
+  if(!pts.length){statsEl.innerHTML='';document.getElementById('chart-weight-wrap').innerHTML=`<div class="chart-empty"><div class="chart-empty-icon"><span class="i i-chart-line"></span></div>${m==='rm'?'Para el 1RM hacen falta kg y reps en la misma serie.':'Sin datos en este período. Probá con "Todo".'}</div>`;document.getElementById('log-table-wrap').innerHTML='';return;}
+  const vals=pts.map(p=>p.peso);const max=Math.max(...vals);const last=vals[vals.length-1];const dif=last-vals[0];
   statsEl.innerHTML=`
-    <div class="progress-stat"><div class="progress-stat-val">${lastWeight}kg</div><div class="progress-stat-label">Último peso</div></div>
-    <div class="progress-stat"><div class="progress-stat-val" style="color:${improvement>=0?'var(--green)':'var(--red)'}">${improvement>=0?'+':''}${improvement.toFixed(1)}kg</div><div class="progress-stat-label">Progreso</div></div>
-    <div class="progress-stat"><div class="progress-stat-val">${maxWeight}kg ${isPR?'<span class="i i-trophy" style="color:var(--gold)"></span>':''}</div><div class="progress-stat-label">Máximo</div></div>`;
-  aDrawLineChart(dataPoints);
-  const tableRows=[...dataPoints].reverse().slice(0,10).map(p=>{const d=new Date(p.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'numeric',month:'short'});const isMax=p.peso===maxWeight;return`<div class="log-table-row"><div class="val-dim">${d}</div><div class="val-green">${p.peso}kg${isMax?' <span class="i i-trophy" style="color:var(--gold)"></span>':''}</div><div>${p.log.rpe||'—'}</div><div class="val-dim" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.log.nota||'—'}</div></div>`;}).join('');
-  document.getElementById('log-table-wrap').innerHTML=`<div class="log-table"><div class="log-table-header"><div>Fecha</div><div>Peso</div><div>RPE</div><div>Comentario</div></div>${tableRows}</div>`;
+    <div class="progress-stat"><div class="progress-stat-val">${_pgFmt(last,m)}</div><div class="progress-stat-label">Última vez</div></div>
+    <div class="progress-stat"><div class="progress-stat-val" style="color:${dif>=0?'var(--gold)':'var(--red)'}">${dif>=0?'+':''}${_pgFmt(dif,m)}</div><div class="progress-stat-label">${pts.length>1?'En el período':'Progreso'}</div></div>
+    <div class="progress-stat"><div class="progress-stat-val">${_pgFmt(max,m)}</div><div class="progress-stat-label">Mejor</div></div>`;
+  aDrawLineChart(pts,m==='reps'?'':'kg');
+  const rows=[...pts].reverse().slice(0,12).map(p=>{const l=p.log;const ser=l.series.length?l.series.map(t=>escHtml(t.replace(/^S\d+:\s*/,''))).join('<br>'):'—';
+    return `<div class="log-table-row pg-row"><div class="val-dim">${escHtml(_pgFecha(p.fecha))}</div><div class="val-green">${_pgFmt(p.peso,m)}${p.peso===max?' <span class="i i-trophy" style="color:var(--gold)"></span>':''}</div><div class="pg-ser">${ser}${l.nota?`<div class="pg-nota">"${escHtml(l.nota)}"</div>`:''}</div></div>`;}).join('');
+  document.getElementById('log-table-wrap').innerHTML=`<div class="log-table"><div class="log-table-header pg-row"><div>Fecha</div><div>${m==='reps'?'Reps':m==='rm'?'1RM est.':'Peso'}</div><div>Series</div></div>${rows}</div>`;
 }
-function aDrawLineChart(dataPoints){
+function aDrawLineChart(dataPoints,unidad='kg'){
   const wrap=document.getElementById('chart-weight-wrap');wrap.innerHTML='<canvas id="progress-canvas"></canvas>';
-  const canvas=document.getElementById('progress-canvas');const dpr=window.devicePixelRatio||1;const W=wrap.clientWidth||340;const H=180;
+  const canvas=document.getElementById('progress-canvas');const dpr=window.devicePixelRatio||1;const W=wrap.clientWidth||340;const H=200;
   canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';
   const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
-  const pad={top:20,right:16,bottom:36,left:44};const chartW=W-pad.left-pad.right;const chartH=H-pad.top-pad.bottom;
-  const weights=dataPoints.map(p=>p.peso);const minW=Math.min(...weights);const maxW=Math.max(...weights);const rangeW=maxW-minW||1;const n=dataPoints.length;
-  function px(i){return pad.left+(i/Math.max(n-1,1))*chartW;}function py(w){return pad.top+chartH-((w-minW)/rangeW)*chartH;}
-  ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
-  for(let g=0;g<=4;g++){const y=pad.top+(g/4)*chartH;ctx.beginPath();ctx.moveTo(pad.left,y);ctx.lineTo(pad.left+chartW,y);ctx.stroke();}
-  ctx.fillStyle='rgba(237,230,214,0.35)';ctx.font='10px DM Sans, sans-serif';ctx.textAlign='right';
-  for(let g=0;g<=4;g++){const val=minW+((4-g)/4)*rangeW;const y=pad.top+(g/4)*chartH;ctx.fillText(val.toFixed(1)+'kg',pad.left-6,y+4);}
-  if(n<2){const x=pad.left+chartW/2;const y=pad.top+chartH/2;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fillStyle='#C9A227';ctx.fill();return;}
-  const grad=ctx.createLinearGradient(0,pad.top,0,pad.top+chartH);grad.addColorStop(0,'rgba(201,162,39,0.25)');grad.addColorStop(1,'rgba(201,162,39,0)');
-  ctx.beginPath();ctx.moveTo(px(0),py(dataPoints[0].peso));
-  for(let i=1;i<n;i++){const x0=px(i-1),y0=py(dataPoints[i-1].peso),x1=px(i),y1=py(dataPoints[i].peso),cpx=(x0+x1)/2;ctx.bezierCurveTo(cpx,y0,cpx,y1,x1,y1);}
-  ctx.lineTo(px(n-1),pad.top+chartH);ctx.lineTo(px(0),pad.top+chartH);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
-  ctx.beginPath();ctx.moveTo(px(0),py(dataPoints[0].peso));
-  for(let i=1;i<n;i++){const x0=px(i-1),y0=py(dataPoints[i-1].peso),x1=px(i),y1=py(dataPoints[i].peso),cpx=(x0+x1)/2;ctx.bezierCurveTo(cpx,y0,cpx,y1,x1,y1);}
-  ctx.strokeStyle='#C9A227';ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.shadowColor='rgba(201,162,39,0.5)';ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;
-  const maxPeso=Math.max(...weights);
+  const mono='JetBrains Mono, ui-monospace, monospace';
+  const pad={top:22,right:18,bottom:30,left:46};const chartW=W-pad.left-pad.right;const chartH=H-pad.top-pad.bottom;
+  const weights=dataPoints.map(p=>p.peso);let minW=Math.min(...weights),maxW=Math.max(...weights);
+  if(maxW-minW<1){minW-=1;maxW+=1;}const padV=(maxW-minW)*0.12;minW=Math.max(0,minW-padV);maxW+=padV;const rangeW=maxW-minW;const n=dataPoints.length;
+  // Eje X por fecha real (así se ve el ritmo en el tiempo)
+  const t0=new Date(dataPoints[0].fecha+'T00:00:00').getTime(),t1=new Date(dataPoints[n-1].fecha+'T00:00:00').getTime();
+  function px(i){return n<2?pad.left+chartW/2:pad.left+((new Date(dataPoints[i].fecha+'T00:00:00').getTime()-t0)/Math.max(t1-t0,1))*chartW;}
+  function py(w){return pad.top+chartH-((w-minW)/rangeW)*chartH;}
+  ctx.strokeStyle='rgba(237,230,214,0.07)';ctx.lineWidth=1;ctx.fillStyle='rgba(237,230,214,0.45)';ctx.font='10px '+mono;ctx.textAlign='right';
+  for(let g=0;g<=4;g++){const y=pad.top+(g/4)*chartH;ctx.beginPath();ctx.moveTo(pad.left,y);ctx.lineTo(pad.left+chartW,y);ctx.stroke();const val=minW+((4-g)/4)*rangeW;ctx.fillText((unidad||rangeW<4?Math.round(val*10)/10:Math.round(val))+unidad,pad.left-6,y+3);}
+  if(n>=2){
+    const grad=ctx.createLinearGradient(0,pad.top,0,pad.top+chartH);grad.addColorStop(0,'rgba(201,162,39,0.22)');grad.addColorStop(1,'rgba(201,162,39,0)');
+    ctx.beginPath();ctx.moveTo(px(0),py(weights[0]));for(let i=1;i<n;i++)ctx.lineTo(px(i),py(weights[i]));
+    ctx.lineTo(px(n-1),pad.top+chartH);ctx.lineTo(px(0),pad.top+chartH);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+    ctx.beginPath();ctx.moveTo(px(0),py(weights[0]));for(let i=1;i<n;i++)ctx.lineTo(px(i),py(weights[i]));
+    ctx.strokeStyle='#C9A227';ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.stroke();
+  }
+  const maxPeso=Math.max(...weights);let maxMarcado=false;
   dataPoints.forEach((p,i)=>{
-    const x=px(i),y=py(p.peso),isMax=p.peso===maxPeso;
-    ctx.beginPath();ctx.arc(x,y,isMax?5:3.5,0,Math.PI*2);ctx.fillStyle=isMax?'#C9A227':'#C9A227';ctx.fill();
-    if(isMax){ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.strokeStyle='rgba(201,162,39,0.4)';ctx.lineWidth=3;ctx.stroke();}
-    if(i===0||i===n-1||isMax){ctx.fillStyle=isMax?'#C9A227':'rgba(237,230,214,0.7)';ctx.font=`${isMax?'11':'10'}px DM Sans, sans-serif`;ctx.textAlign=i===0?'left':i===n-1?'right':'center';ctx.fillText(p.peso+'kg',x,y-9);}
+    const x=px(i),y=py(p.peso),isMax=p.peso===maxPeso&&!maxMarcado;if(isMax)maxMarcado=true;
+    ctx.beginPath();ctx.arc(x,y,isMax?5.5:3.5,0,Math.PI*2);ctx.fillStyle='#C9A227';ctx.fill();
+    if(isMax){ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.strokeStyle='rgba(201,162,39,0.45)';ctx.lineWidth=2;ctx.stroke();}
+    if(i===0||i===n-1||isMax){ctx.fillStyle=isMax?'#C9A227':'rgba(237,230,214,0.8)';ctx.font=(isMax?'600 11px ':'10px ')+mono;ctx.textAlign=n<2?'center':x<pad.left+30?'left':x>pad.left+chartW-30?'right':'center';ctx.fillText(p.peso+unidad,x,y-11);}
   });
-  ctx.fillStyle='rgba(237,230,214,0.3)';ctx.font='9px DM Sans, sans-serif';ctx.textAlign='center';const xStep=Math.ceil(n/4);
-  dataPoints.forEach((p,i)=>{if(i%xStep===0||i===n-1){const d=new Date(p.fecha+'T00:00:00');ctx.fillText(`${d.getDate()}/${d.getMonth()+1}`,px(i),H-8);}});
+  ctx.fillStyle='rgba(237,230,214,0.4)';ctx.font='9px '+mono;ctx.textAlign='center';const xStep=Math.max(1,Math.ceil(n/5));
+  const xLast=px(n-1);
+  dataPoints.forEach((p,i)=>{if((i%xStep===0&&(i===0||xLast-px(i)>44))||i===n-1){const d=new Date(p.fecha+'T00:00:00');ctx.textAlign=n<2?'center':i===0?'left':i===n-1?'right':'center';ctx.fillText(`${d.getDate()}/${d.getMonth()+1}`,px(i),H-8);}});
 }
 
 // ════ PANEL PROFE ════
