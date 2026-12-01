@@ -1,7 +1,7 @@
 // Service worker de MD Pro Training.
 // Estrategia: primero la red; si no hay conexión, lo último guardado. Así la app abre aunque no haya señal.
 // Si se agregan archivos, sumarlos a ASSETS y subir la versión de CACHE_NAME.
-const CACHE_NAME = 'md-pro-training-v11';
+const CACHE_NAME = 'md-pro-training-v12';
 const ASSETS = [
   '/app.html',
   '/manifest.json',
@@ -50,18 +50,6 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('/app.html') : undefined)))
   );
-});
-
-// Aviso del profe: "Tu rutina está lista" (llega aunque la app esté cerrada)
-self.addEventListener('push', e => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'MD Pro Training', {
-    body: d.body || 'Tu profe te cargó la rutina',
-    tag: d.tag || 'rutina', renotify: true,
-    icon: '/icon-md-192.png', badge: '/icon-md-192.png',
-    data: { fecha: d.fecha || '' }
-  }));
 });
 
 // Tocar la notificación de fin de descanso vuelve a abrir la app

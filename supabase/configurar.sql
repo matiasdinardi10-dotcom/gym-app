@@ -163,19 +163,3 @@ create policy "sesion-archivos subir" on storage.objects for insert to authentic
   with check (bucket_id = 'sesion-archivos' and (public.es_profe() or (storage.foldername(name))[1] = public.mi_cliente_id()::text));
 create policy "sesion-archivos borrar" on storage.objects for delete to authenticated
   using (bucket_id = 'sesion-archivos' and (public.es_profe() or (storage.foldername(name))[1] = public.mi_cliente_id()::text));
-
--- ── Avisos al celular (rutina cargada) ──────────────────────────────────────
--- Cada teléfono del alumno que activó los avisos queda acá. El profe las lee para mandar el aviso.
-create table if not exists public.push_subs (
-  id bigserial primary key,
-  cliente_id bigint not null,
-  endpoint text not null unique,
-  p256dh text not null,
-  auth text not null,
-  created_at timestamptz default now()
-);
-alter table public.push_subs enable row level security;
-drop policy if exists app_push on public.push_subs;
-create policy app_push on public.push_subs for all to authenticated
-  using (public.es_profe() or cliente_id = public.mi_cliente_id())
-  with check (public.es_profe() or cliente_id = public.mi_cliente_id());
