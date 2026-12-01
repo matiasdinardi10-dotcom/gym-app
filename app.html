@@ -975,6 +975,15 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .pg-nota { font-family:var(--font-body); font-style:italic; margin-top:3px; color:var(--text2); }
 .pg-search-item { padding:11px 14px; font-size:14px; border-bottom:1px solid var(--border); cursor:pointer; }
 .pg-search-item.active { color:var(--gold); background:var(--gold-soft); }
+.push-box { display:flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; }
+.push-box > .i { width:22px; height:22px; color:var(--gold); flex-shrink:0; }
+.push-txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-size:13px; color:var(--text2); }
+.push-txt b { color:var(--text); font-size:14px; font-weight:600; }
+.push-btn { flex-shrink:0; min-height:40px; padding:0 14px; border-radius:20px; border:none; background:var(--gold); color:#0B0B0B; font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; cursor:pointer; }
+.push-btn.off { background:transparent; border:1px solid var(--border-strong); color:var(--text2); }
+.push-banner { border-color:var(--gold); }
+#a-push-banner:empty, #a-push-box:empty { display:none; }
+.push-x { flex-shrink:0; width:36px; height:36px; border:none; background:transparent; color:var(--text2); cursor:pointer; display:flex; align-items:center; justify-content:center; }
 /* ════ FONDO CON FOTO + TRANSICIONES RÁPIDAS ════ */
 /* Foto de fondo difuminada y oscurecida (fondo-md.jpg ya viene difuminada; capa fija detrás de todo) */
 html { background:var(--bg); }
@@ -1070,6 +1079,7 @@ button:active, .nav-btn:active { transform:scale(0.96); }
       <div class="day-strip" id="day-strip" style="flex:1;padding:0;margin:0"></div>
       <button onclick="aWeekShift(7)" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--text2);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s" id="btn-week-next">›</button>
     </div>
+        <div id="a-push-banner" style="padding:0.6rem 1.25rem 0"></div>
         <div style="padding:0.6rem 1.25rem 0">
       <button onclick="aShowPlantillas()" style="width:100%;padding:0.8rem;border-radius:var(--radius);border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font-display)"><span class="i i-clipboard-list"></span> Mis rutinas</button>
     </div>
@@ -1173,6 +1183,7 @@ button:active, .nav-btn:active { transform:scale(0.96); }
     </div>
 
 
+    <div id="a-push-box" style="padding:0 1.25rem 1rem"></div>
     <!-- Info -->
     <div style="margin:0 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1rem">
       <div class="field-row" style="padding:12px 16px"><span class="field-label">Objetivo</span><span class="field-value" id="a-perfil-objetivo">—</span></div>
@@ -1848,6 +1859,7 @@ async function initAlumno(){
   await aRefreshData();
   // (9) la ilustración/emoji elegidos en este teléfono se guardan en la ficha (nunca la foto)
   try{const loc=localStorage.getItem(aGetAvatarKey());if(('avatar' in aCurrentCliente)&&avatarValido(loc)&&aCurrentCliente.avatar!==loc){await dbPatch('clientes',aCurrentCliente.id,{avatar:loc});aCurrentCliente.avatar=loc;}}catch(e){}
+  aRenderPushBox();
   aSincronizarPendientes();
 }
 
@@ -2061,7 +2073,7 @@ async function aUploadAvatar(event){
 
 function aRenderPerfil(){
   const c=aCurrentCliente;if(!c)return;
-  aRenderAvatar();
+  aRenderAvatar();aRenderPushBox();
   document.getElementById('a-perfil-nombre').textContent=c.nombre;
   document.getElementById('a-perfil-email').textContent=c.email||'';
   document.getElementById('a-perfil-objetivo').textContent=c.objetivo||'—';
@@ -2878,6 +2890,83 @@ function restNotify(msg){
     else new Notification('MD Pro Training',opts);
   }catch(e){}
 }
+// ════ AVISOS AL CELULAR (Web Push) ════
+// Alumno: activa avisos → se guarda su suscripción en push_subs. Profe: al cargar la rutina de un día
+// se llama a /api/avisar-rutina (función de Vercel) y el alumno recibe "Tu rutina está lista".
+const PUSH_PUBLIC_KEY='BP9VFJoDqqVVDUxA6rtqCDVAx2gcQTKDlsjGx_DJA17xSwjVvog8pWPeUSEsGcn9vpzEu62Q9v2MEbeeodFjFso';
+function pushSoportado(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function _b64ToU8(b){const p='='.repeat((4-b.length%4)%4);const raw=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
+function pushEsIOSSinInstalar(){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);const inst=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;return ios&&!inst;}
+async function pushEstado(){ // 'on' | 'off' | 'bloqueado' | 'no'
+  if(!pushSoportado())return 'no';
+  if(Notification.permission==='denied')return 'bloqueado';
+  try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();return sub&&localStorage.getItem('push_ok_'+(aCurrentCliente&&aCurrentCliente.id))?'on':'off';}catch(e){return 'off';}
+}
+async function pushActivar(){
+  if(!aCurrentCliente)return;
+  if(!pushSoportado()){showToast(pushEsIOSSinInstalar()?'En iPhone: primero agregá la app a la pantalla de inicio':'Este teléfono no permite avisos',true);return;}
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){showToast('No se activaron los avisos',true);aRenderPushBox();return;}
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64ToU8(PUSH_PUBLIC_KEY)});
+    const j=sub.toJSON();
+    const r=await sbFetch(`${SB_URL}/rest/v1/push_subs?on_conflict=endpoint`,{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({cliente_id:aCurrentCliente.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});
+    if(!r.ok)throw new Error(await r.text());
+    try{localStorage.setItem('push_ok_'+aCurrentCliente.id,'1');}catch(e){}
+    showToast('Avisos activados ✓');
+  }catch(e){console.error(e);showToast('No se pudieron activar los avisos',true);}
+  aRenderPushBox();
+}
+async function pushDesactivar(){
+  try{
+    const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();
+    if(sub){await sbFetch(`${SB_URL}/rest/v1/push_subs?endpoint=eq.${encodeURIComponent(sub.endpoint)}`,{method:'DELETE'});await sub.unsubscribe();}
+    localStorage.removeItem('push_ok_'+(aCurrentCliente&&aCurrentCliente.id));showToast('Avisos desactivados');
+  }catch(e){showToast('No se pudo desactivar',true);}
+  aRenderPushBox();
+}
+// Recuadro en Perfil (y aviso en Inicio hasta que lo active o lo cierre)
+let _pushTabla=null; // ¿existe la tabla push_subs? (si todavía no se corrió el SQL, no se ofrece nada)
+async function aRenderPushBox(){
+  if(_pushTabla===null){try{const r=await sbFetch(`${SB_URL}/rest/v1/push_subs?select=id&limit=1`);_pushTabla=r.ok;}catch(e){return;}}
+  if(!_pushTabla){['a-push-box','a-push-banner'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});return;}
+  const est=await pushEstado();
+  const txt={on:'Te avisamos cuando tu profe cargue la rutina.',off:'Recibí un aviso cuando tu profe cargue tu rutina.',bloqueado:'Los avisos están bloqueados. Activalos en los ajustes del teléfono para esta app.',no:pushEsIOSSinInstalar()?'En iPhone: tocá Compartir → "Agregar a inicio", abrí la app desde ahí y activá los avisos.':'Este navegador no permite avisos.'}[est];
+  const btn=est==='on'?`<button class="push-btn off" onclick="pushDesactivar()">Desactivar</button>`:est==='off'?`<button class="push-btn" onclick="pushActivar()">Activar</button>`:'';
+  const p=document.getElementById('a-push-box');
+  if(p)p.innerHTML=`<div class="push-box"><span class="i i-bell"></span><div class="push-txt"><b>Avisos de rutina</b><span>${txt}</span></div>${btn}</div>`;
+  const h=document.getElementById('a-push-banner');
+  if(h){let cerrado=false;try{cerrado=localStorage.getItem('push_banner_off')==='1';}catch(e){}
+    h.innerHTML=est==='off'&&!cerrado?`<div class="push-box push-banner"><span class="i i-bell"></span><div class="push-txt"><b>¿Te avisamos cuando tengas rutina?</b></div><button class="push-btn" onclick="pushActivar()">Activar</button><button class="push-x" aria-label="Cerrar" onclick="try{localStorage.setItem('push_banner_off','1')}catch(e){};aRenderPushBox()"><span class="i i-x"></span></button></div>`:'';}
+}
+// Profe: avisa una sola vez por alumno y día, unos segundos después de cargar (así no llega a medio armar)
+const _pushPend={};
+function pAvisarRutina(cid,fecha){
+  cid=parseInt(cid);if(!cid||!fecha||fecha<TODAY)return;
+  const k=cid+'_'+fecha;let env={};try{env=JSON.parse(localStorage.getItem('push_enviados')||'{}');}catch(e){}
+  if(env[k])return;
+  clearTimeout(_pushPend[k]&&_pushPend[k].t);
+  _pushPend[k]={cid,fecha,t:setTimeout(()=>pEnviarAviso(k),45000)};
+}
+async function pEnviarAviso(k){
+  const p=_pushPend[k];if(!p)return;delete _pushPend[k];clearTimeout(p.t);
+  const d=new Date(p.fecha+'T00:00:00');
+  const cuando=p.fecha===TODAY?'de hoy':p.fecha===localDateStr(new Date(Date.now()+864e5))?'de mañana':'del '+d.toLocaleDateString('es-UY',{weekday:'long',day:'numeric'});
+  try{
+    const tok=await authToken();
+    const r=await fetch('/api/avisar-rutina',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({cliente_id:p.cid,fecha:p.fecha,titulo:'Tu rutina '+cuando+' está lista',texto:'Tu profe ya te la cargó. Entrá a verla.'})});
+    if(r.ok){let env={};try{env=JSON.parse(localStorage.getItem('push_enviados')||'{}');}catch(e){}
+      env[k]=1;const ks=Object.keys(env);if(ks.length>300)ks.slice(0,ks.length-300).forEach(x=>delete env[x]);
+      try{localStorage.setItem('push_enviados',JSON.stringify(env));}catch(e){}
+      const j=await r.json().catch(()=>({}));
+      if(document.visibilityState==='visible'&&j.enviados){const cl=pClientes.find(c=>c.id===p.cid);showToast('Aviso enviado a '+(cl?cl.nombre.split(' ')[0]:'el alumno')+' ✓');}
+    }
+  }catch(e){console.warn('aviso',e);}
+}
+// Si el profe cierra o cambia de app, se mandan los avisos pendientes enseguida
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')Object.keys(_pushPend).forEach(pEnviarAviso);});
 async function restWakeLock(on){
   try{
     if(on&&'wakeLock' in navigator&&!restState.wake){restState.wake=await navigator.wakeLock.request('screen');restState.wake.addEventListener?.('release',()=>{restState.wake=null;});}
@@ -3789,14 +3878,14 @@ async function addExercise(){
     const {nombre:bsNombre,nota:bsNota}=serializeBiserie(nombre,dataA,nombreB,dataB);
     try{
       const res=await dbPost('ejercicios',{rutina_id:rutina.id,nombre:bsNombre,series:null,peso:null,tiempo:null,nota:bsNota,link_youtube:null,completado:false,devolucion:null,fecha_sesion:rutSelectedDate,...rutNextOrden(cid,rutSelectedDate)});
-      const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);closeExModal();rutBuildCalStrip();rutRenderDay();showToast('Biserie agregada ✓');
+      const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);pAvisarRutina(cid,rutSelectedDate);closeExModal();rutBuildCalStrip();rutRenderDay();showToast('Biserie agregada ✓');
     }catch(e){showToast('Error: '+e.message.slice(0,60),true);}
     return;
   }
 
   try{
     const res=await dbPost('ejercicios',{rutina_id:rutina.id,nombre,series:document.getElementById('ex-f-series').value.trim()||null,peso:document.getElementById('ex-f-peso').value.trim()||null,tiempo:document.getElementById('ex-f-tiempo').value.trim()||null,nota:document.getElementById('ex-f-nota').value.trim()||null,link_youtube:yt||null,completado:false,devolucion:null,fecha_sesion:rutSelectedDate,...rutNextOrden(cid,rutSelectedDate)});
-    const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);closeExModal();rutBuildCalStrip();rutRenderDay();showToast('Ejercicio agregado ✓');
+    const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);pAvisarRutina(cid,rutSelectedDate);closeExModal();rutBuildCalStrip();rutRenderDay();showToast('Ejercicio agregado ✓');
   }catch(e){showToast('Error: '+e.message.slice(0,60),true);}
 }
 
@@ -3925,7 +4014,7 @@ async function saveCircuit(){
   const {nombre:circNombre,nota}=serializeCircuit(nombre,modalidad,items);
   try{
     const res=await dbPost('ejercicios',{rutina_id:rutina.id,nombre:circNombre,series:null,peso:null,tiempo:null,nota,link_youtube:null,completado:false,devolucion:null,fecha_sesion:rutSelectedDate,...rutNextOrden(cid,rutSelectedDate)});
-    const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);
+    const nuevo=res[0];nuevo._clientId=cid;pAllEjercicios.push(nuevo);pAvisarRutina(cid,rutSelectedDate);
     closeCircuitModal();rutBuildCalStrip();rutRenderDay();showToast('Circuito agregado ✓');
   }catch(e){showToast('Error: '+e.message.slice(0,60),true);}
 }
@@ -4239,6 +4328,7 @@ async function rutInsertarCopias(origen,cid,fecha){
     if(conOrden)body.orden=base+i;
     const res=await dbPost('ejercicios',body);const nuevo=res[0];nuevo._clientId=parseInt(cid);pAllEjercicios.push(nuevo);i++;
   }
+  if(i)pAvisarRutina(cid,fecha);
   return i;
 }
 async function rutCopiarDia(){
