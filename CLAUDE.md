@@ -45,10 +45,11 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 | Archivo | Qué es |
 |---|---|
 | `app.html` | Toda la app (≈3580 líneas). |
-| `sw.js` | Service worker. `CACHE_NAME` (hoy `md-pro-training-v9`). Maneja el toque en la notificación de descanso (`notificationclick`). Precachea `ASSETS` (app, manifest, íconos) y guarda al vuelo archivos propios y Google Fonts. Network-first. **Nunca** cachea Supabase. |
+| `sw.js` | Service worker. `CACHE_NAME` (hoy `md-pro-training-v10`). Maneja el toque en la notificación de descanso (`notificationclick`). Precachea `ASSETS` (app, manifest, íconos) y guarda al vuelo archivos propios y Google Fonts. Network-first. **Nunca** cachea Supabase. |
 | `manifest.json` | Manifest PWA. `start_url: /app.html`, íconos `icon-md-192.png` / `icon-md-512.png`. |
 | `vercel.json` | Un solo rewrite: `/` → `/app.html`. |
 | `og-md.jpg` | Imagen de vista previa al compartir el link (1200×630). Se referencia con dirección completa en las etiquetas `og:` / `twitter:` del `<head>` (dominio de producción `gym-app-five-khaki.vercel.app`; si cambia el dominio, actualizarlas). |
+| `fondo-md.jpg` | Foto de fondo (atleta empujando trineo) que eligió el dueño, ya difuminada (720 px, ~20 KB). Se pone en `body::before` (capa fija) con un degradado negro encima (bloque `FONDO CON FOTO + TRANSICIONES RÁPIDAS` al final del `<style>`). Está en `ASSETS` del SW. |
 | `logo-md.jpg` | Logo "MD" dorado (pantalla de ingreso, `.login-logo-img`). Está en `ASSETS` del SW. |
 | `icon-md-192.png`, `icon-md-512.png`, `apple-touch-icon-md.png` | Íconos de la PWA, favicon e ícono de iPhone (180 px). Si se cambia el ícono, **cambiar también el nombre del archivo** (así Android detecta el cambio y actualiza el acceso directo): el logo MD centrado sobre negro (zona segura para íconos *maskable*). |
 | `supabase/configurar.sql` | SQL a correr en el SQL Editor de Supabase (idempotente): RLS de todas las tablas, trigger de alta de alumnos, trigger que limita cambios del alumno, columnas `ejercicios.orden`, `clientes.avatar` y `biblioteca_ejercicios.grupo`, bucket privado `sesion-archivos` y sus permisos. |
@@ -178,6 +179,7 @@ Tipos exactos y restricciones en Supabase: **(no verificado)**. Todas usan `id` 
 - La capa de marca está al final del `<style>` (bloque `MARCA`). Para retocar el look, preferir esa capa antes que tocar estilos sueltos.
 - UX: inputs de series con `inputmode="decimal"` (teclado numérico), campos a 16px (evita zoom en iPhone), botones de al menos 48px, `env(safe-area-inset-bottom)` en la barra inferior, `:focus-visible` dorado, `prefers-reduced-motion`.
 - No usar el logo ni contenidos del manual de referencia: solo paleta y tipografías.
+- **Fondo y movimiento**: foto `fondo-md.jpg` difuminada detrás de todo (las tarjetas siguen opacas). Transiciones cortas: pantallas aparecen con fundido de 0,16 s (`mdIn`, solo opacidad en contenedores para no romper lo `position:fixed`), tarjetas/contenido suben 10 px (`mdUp`, 0,2 s), hojas y modales suben desde abajo (`mdSheet`), botones se hunden al tocarlos (`scale(0.96)`). `prefers-reduced-motion` las apaga.
 
 ---
 

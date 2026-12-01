@@ -964,6 +964,27 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 .qr-series label { font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text2); white-space:nowrap; }
 .qr-series .form-input { margin:0; }
 #p-screen-biblioteca select.form-input { color:var(--text); }
+
+/* ════ FONDO CON FOTO + TRANSICIONES RÁPIDAS ════ */
+/* Foto de fondo difuminada y oscurecida (fondo-md.jpg ya viene difuminada; capa fija detrás de todo) */
+html { background:var(--bg); }
+body { background:transparent; }
+body::before { display:block !important; content:''; position:fixed; inset:0; width:auto; height:auto; top:0; right:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(180deg,rgba(11,11,11,0.60) 0%,rgba(11,11,11,0.70) 45%,rgba(11,11,11,0.90) 100%),url('/fondo-md.jpg') center 30% / cover no-repeat; }
+.timer-wrap, #a-view-timer { background:transparent !important; }
+/* Al cambiar de pantalla: aparece rápido (solo opacidad en contenedores para no mover lo fijo) */
+@keyframes mdIn { from{opacity:0} to{opacity:1} }
+@keyframes mdUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+@keyframes mdSheet { from{transform:translateY(40px);opacity:0.4} to{transform:none;opacity:1} }
+@keyframes mdFade { from{opacity:0} to{opacity:1} }
+#panel-alumno, #panel-profe, #a-view-home, #a-view-session, #a-view-summary, #a-view-progress, #a-view-plantillas, #a-view-timer, #a-view-perfil, .p-screen.active, .p-sub-view.active { animation:mdIn 0.16s ease-out; }
+.ex-card, .p-screen.active > *, #a-view-home > * { animation:mdUp 0.2s cubic-bezier(0.2,0.8,0.2,1) both; }
+.p-modal-overlay.open, .sheet-overlay.open { animation:mdFade 0.14s ease-out; }
+.p-modal-overlay.open > .p-modal, .sheet-overlay.open > .sheet { animation:mdSheet 0.22s cubic-bezier(0.2,0.8,0.2,1); }
+/* Respuesta al toque: botones se hunden un poco, sin demora */
+button, .nav-btn, .ex-preview, .client-item, .day-btn { transition:transform 0.08s ease, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s !important; }
+button:active, .nav-btn:active { transform:scale(0.96); }
+#rest-pill button:active { transform:none; }
 </style>
 </head>
 <body>
