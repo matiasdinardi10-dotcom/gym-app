@@ -1478,7 +1478,7 @@ function localDateStr(date){
   const day = String(d.getDate()).padStart(2,'0');
   return `${y}-${m}-${day}`;
 }
-const TODAY = localDateStr();
+let TODAY = localDateStr(); // se actualiza en aRevisarCambioDeDia si la app queda abierta y pasa la medianoche
 const DAYS = ['DO','LU','MA','MI','JU','VI','SÁ'];
 const QUOTES = [
   '"La constancia construye <span>fuerza</span>."',
@@ -4412,6 +4412,26 @@ function rutRenderFeedback(){
 }
 
 // INIT
+// Si la app quedó abierta (o en segundo plano) y cambió el día, actualiza "hoy".
+// No interrumpe una sesión en curso: en ese caso solo mueve la marca "HOY".
+function aRevisarCambioDeDia(){
+  const nuevo=localDateStr();if(nuevo===TODAY)return;
+  const viejo=TODAY;TODAY=nuevo;
+  const vis=id=>{const el=document.getElementById(id);return !!el&&el.style.display!=='none'&&el.style.display!=='';};
+  try{
+    if(aCurrentCliente&&vis('panel-alumno')){
+      const enSesion=vis('a-view-session')||vis('a-view-summary');
+      if(!enSesion&&aSelectedDate===viejo){aWeekOffset=0;aSelectDay(nuevo);}else aBuildDayStrip();
+    }
+    if(vis('panel-profe')){
+      if(rutSelectedDate===viejo){rutSelectedDate=nuevo;rutStripOffset=0;}
+      rutBuildCalStrip();if(rutCurrentClientId)rutRenderDay();clRenderFiltered();
+    }
+  }catch(e){console.warn('cambio de día',e);}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')aRevisarCambioDeDia();});
+window.addEventListener('focus',aRevisarCambioDeDia);
+setInterval(aRevisarCambioDeDia,60000);
 window.onload = async () => {
   const rol=authStore.get('rol');const token=authStore.get('auth_token');const email=authStore.get('auth_email');
   if(rol&&token){

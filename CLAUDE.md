@@ -74,7 +74,7 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 | 1077–3579 | `<script>` (todo el JS). |
 
 ### JS — Config y helpers (≈1078–1200)
-- Constantes: `SB_URL`, `SB_KEY`, `SBH` (headers), `PROFE_EMAIL`, `TODAY = localDateStr()`, `DAYS`, `QUOTES`.
+- Constantes: `SB_URL`, `SB_KEY`, `SBH` (headers), `PROFE_EMAIL`, `TODAY = localDateStr()` (es `let`: `aRevisarCambioDeDia` lo actualiza al volver a la app, con `focus` y cada minuto; si pasó la medianoche, la tira del alumno salta al día nuevo —salvo en medio de una sesión— y la del profe también), `DAYS`, `QUOTES`.
 - `localDateStr(date)`: fecha local `YYYY-MM-DD`.
 - Sesión/seguridad: `authStore`, `authSave`, `authRefresh`, `authToken`, `authHeaders`, `sbFetch`, `sessionExpired`.
 - Sin conexión: `offlineSave`/`offlineLoad` (copia en `localStorage` `off_<tabla>?<query>` solo para el alumno y tablas `OFFLINE_TABLES`), `setOfflineBanner`.
