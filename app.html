@@ -1053,12 +1053,8 @@ button:active, .nav-btn:active { transform:scale(0.96); }
 .hoy-cta.ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
 .hoy-rec{margin-top:10px;font-size:13px;color:var(--gold)}
 .home-sec{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--text2);text-transform:uppercase}
+#session-body{touch-action:pan-y}
 .home-sec .lk{background:none;border:none;color:var(--gold);font-family:var(--font-body);text-transform:none;letter-spacing:0;font-weight:600;font-size:14px;cursor:pointer;min-height:44px;padding:0 0 0 12px;display:flex;align-items:center;gap:6px}
-#session-body.sw-l{animation:swL .2s ease}
-#session-body.sw-r{animation:swR .2s ease}
-@keyframes swL{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
-@keyframes swR{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){#session-body.sw-l,#session-body.sw-r{animation:none}}
 </style>
 </head>
 <body>
@@ -2624,30 +2620,51 @@ function aSaveCardAndNext(){
 function aSaveCardAndSummary(){aSaveCurrentCard();aShowSummary();}
 function aNavSession(dir){aSaveCurrentCard();aSessionIdx=Math.max(0,aSessionIdx+dir);aRenderCard();window.scrollTo(0,0);}
 // Deslizar la tarjeta para pasar de ejercicio (izquierda = siguiente, derecha = anterior). Guarda igual que los botones.
+// La tarjeta sigue al dedo; al soltar sale para el costado y la siguiente entra del otro lado.
+const aSwipeSinAnim=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function aSwipePuede(dir){return dir>0?aSessionIdx<aSessionExs.length-1:aSessionIdx>0;}
 function aSwipeIr(dir){
+  if(!aSwipePuede(dir))return false;
   const body=document.getElementById('session-body');
-  if(dir>0){if(aSessionIdx>=aSessionExs.length-1)return false;aSaveCardAndNext();}
-  else{if(aSessionIdx<=0)return false;aNavSession(-1);}
-  body.classList.remove('sw-l','sw-r');void body.offsetWidth;body.classList.add(dir>0?'sw-l':'sw-r');
+  const cambiar=()=>{if(dir>0)aSaveCardAndNext();else aNavSession(-1);};
+  if(aSwipeSinAnim()){body.style.transform='';body.style.opacity='';cambiar();return true;}
+  const w=body.offsetWidth||window.innerWidth;
+  body.style.transition='transform .15s ease-in, opacity .15s ease-in';
+  body.style.transform=`translateX(${-dir*w}px)`;body.style.opacity='0';
+  setTimeout(()=>{
+    cambiar();
+    body.style.transition='none';body.style.transform=`translateX(${dir*w*0.4}px)`;body.style.opacity='0';
+    void body.offsetWidth;
+    body.style.transition='transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s ease-out';
+    body.style.transform='';body.style.opacity='';
+    setTimeout(()=>{body.style.transition='';},260);
+  },150);
   return true;
 }
 (function(){
   const body=document.getElementById('session-body');if(!body)return;
-  let x0=null,y0=0,dx=0,lock=null;
+  let x0=null,y0=0,dx=0,lock=null,tUlt=0,xUlt=0,vel=0,raf=0;
+  const pintar=()=>{raf=0;const dir=dx<0?1:-1;const d=aSwipePuede(dir)?dx:dx*0.3; // en los extremos, resistencia
+    body.style.transform=`translateX(${d}px)`;body.style.opacity=String(1-Math.min(Math.abs(d)/(body.offsetWidth||400),1)*0.5);};
   body.addEventListener('touchstart',e=>{
     if(e.touches.length!==1||e.target.closest('input,textarea,select,video,.rest-row,#rest-pill')){x0=null;return;}
-    x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;lock=null;
+    x0=xUlt=e.touches[0].clientX;y0=e.touches[0].clientY;tUlt=performance.now();dx=0;vel=0;lock=null;
   },{passive:true});
   body.addEventListener('touchmove',e=>{
     if(x0===null)return;const t=e.touches[0];dx=t.clientX-x0;const dy=t.clientY-y0;
-    if(lock===null&&(Math.abs(dx)>12||Math.abs(dy)>12))lock=Math.abs(dx)>Math.abs(dy)*1.5?'h':'v';
-    if(lock==='h'){body.style.transition='none';body.style.transform=`translateX(${dx*0.6}px)`;}
+    if(lock===null&&(Math.abs(dx)>8||Math.abs(dy)>8)){lock=Math.abs(dx)>Math.abs(dy)?'h':'v';if(lock==='h')body.style.transition='none';}
+    if(lock!=='h')return;
+    const now=performance.now();if(now>tUlt){vel=(t.clientX-xUlt)/(now-tUlt);tUlt=now;xUlt=t.clientX;}
+    if(!raf)raf=requestAnimationFrame(pintar);
   },{passive:true});
   const fin=()=>{
-    if(x0===null)return;const h=lock==='h';x0=null;
-    body.style.transition='transform .18s ease';body.style.transform='';
-    setTimeout(()=>{body.style.transition='';},200);
-    if(h&&Math.abs(dx)>70)aSwipeIr(dx<0?1:-1);
+    if(x0===null)return;const h=lock==='h';x0=null;if(!h)return;
+    if(raf){cancelAnimationFrame(raf);raf=0;}
+    const dir=dx<0?1:-1;
+    const pasa=Math.abs(dx)>(body.offsetWidth||400)*0.25||(Math.abs(dx)>30&&Math.abs(vel)>0.35&&Math.sign(vel)===Math.sign(dx));
+    if(pasa&&aSwipeIr(dir))return;
+    body.style.transition='transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s';body.style.transform='';body.style.opacity='';
+    setTimeout(()=>{body.style.transition='';},240);
   };
   body.addEventListener('touchend',fin);body.addEventListener('touchcancel',fin);
 })();
