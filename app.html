@@ -980,7 +980,8 @@ body.rest-on .session-body, body.rest-on #a-view-home, body.rest-on #a-view-summ
 html { background:var(--bg); }
 body { background:transparent; }
 body::before { display:block !important; content:''; position:fixed; inset:0; width:auto; height:auto; top:0; right:0; z-index:-1; pointer-events:none;
-  background:linear-gradient(180deg,rgba(11,11,11,0.60) 0%,rgba(11,11,11,0.70) 45%,rgba(11,11,11,0.90) 100%),url('/fondo-md.jpg') center 30% / cover no-repeat; }
+  background:linear-gradient(180deg,rgba(11,11,11,0.15) 0%,rgba(11,11,11,0.30) 45%,rgba(11,11,11,0.70) 100%),url('/fondo-md.jpg') center 30% / cover no-repeat;
+  filter:brightness(1.5) contrast(1.05); } /* la foto es oscura: se aclara para que se note (las tarjetas siguen opacas) */
 .timer-wrap, #a-view-timer { background:transparent !important; }
 /* Al cambiar de pantalla: aparece rápido (solo opacidad en contenedores para no mover lo fijo) */
 @keyframes mdIn { from{opacity:0} to{opacity:1} }
