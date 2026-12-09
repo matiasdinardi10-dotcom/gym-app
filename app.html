@@ -995,6 +995,39 @@ body::before { display:block !important; content:''; position:fixed; inset:0; wi
 button, .nav-btn, .ex-preview, .client-item, .day-btn { transition:transform 0.08s ease, background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s !important; }
 button:active, .nav-btn:active { transform:scale(0.96); }
 #rest-pill button:active { transform:none; }
+
+/* ════ CUMPLIMIENTO SEMANAL (Clientes) ════ */
+.cu-week{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:0.6rem}
+.cu-arrow{width:44px;height:44px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:18px;cursor:pointer}
+.cu-week-lbl{font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text);text-align:center}
+.cu-sum{display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 10px;margin-bottom:0.75rem}
+.cu-sum>div{flex:1;text-align:center;min-width:0}
+.cu-sum .v{font-family:var(--font-mono);font-size:20px;font-weight:600;color:var(--gold)}
+.cu-sum .v.red{color:var(--red)}
+.cu-sum .l{font-family:var(--font-mono);font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.cu-tabs{display:flex;gap:6px;margin:0 0 0.6rem}
+.cu-tab{flex:1;min-height:44px;background:transparent;border:1px solid var(--border);color:var(--text2);border-radius:10px;font-size:13px;font-family:var(--font-body);cursor:pointer}
+.cu-tab.on{border-color:var(--gold);color:var(--gold);background:var(--gold-soft)}
+.cu-days{display:flex;gap:3px;margin-top:6px}
+.cu-d{width:21px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:9px;color:var(--text2);border:1px solid transparent;background:rgba(255,255,255,0.03)}
+.cu-d.done{background:var(--gold);color:#0B0B0B;font-weight:600}
+.cu-d.miss{border-color:var(--red);color:var(--red)}
+.cu-d.plan{border-color:rgba(201,162,39,.5);color:var(--gold)}
+.cu-d.today{outline:1px solid var(--text);outline-offset:1px}
+.cu-score{text-align:right;flex-shrink:0}
+.cu-score .n{font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--text)}
+.cu-score .n.ok{color:var(--gold)}.cu-score .n.bad{color:var(--red)}
+.cu-score .s{font-family:var(--font-mono);font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.cu-det{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;line-height:1.55;color:var(--text);cursor:default}
+.cu-det .t{font-family:var(--font-mono);font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.cu-det .blk{margin-bottom:10px}
+.cu-det .x{color:var(--red)}
+.cu-det .c{color:var(--text2);font-style:italic;word-break:break-word}
+.cu-go{min-height:44px;padding:0 16px;background:var(--gold);color:#0B0B0B;border:none;border-radius:10px;font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.cu-legend{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:11px;color:var(--text2);margin:0.75rem 0}
+.cu-legend span{display:flex;align-items:center;gap:6px}
+.cu-legend i{width:11px;height:11px;border-radius:3px;display:inline-block;background:rgba(255,255,255,0.05)}
+.cu-legend i.done{background:var(--gold)}.cu-legend i.miss{border:1px solid var(--red)}.cu-legend i.plan{border:1px solid rgba(201,162,39,.5)}
 </style>
 </head>
 <body>
@@ -1219,14 +1252,13 @@ button:active, .nav-btn:active { transform:scale(0.96); }
           <button class="btn-logout" onclick="doLogout()" style="font-size:12px;color:var(--text2);background:rgba(255,255,255,0.06);border:1px solid var(--border);cursor:pointer;padding:6px 12px;border-radius:20px;transition:all 0.2s">Salir</button>
         </div>
       </div>
-      <div class="activity-legend">
-        <div class="legend-item"><div class="legend-dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></div> Entrenó hoy</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div> Sesión pendiente</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#333"></div> Sin sesión hoy</div>
-      </div>
+      <div class="cu-week"><button class="cu-arrow" onclick="cuCambiarSemana(-1)" aria-label="Semana anterior">‹</button><div class="cu-week-lbl" id="cu-week-lbl"></div><button class="cu-arrow" onclick="cuCambiarSemana(1)" aria-label="Semana siguiente">›</button></div>
+      <div class="cu-sum" id="cu-sum"></div>
       <div id="novedades"></div>
       <input class="p-search" type="text" placeholder="Buscar cliente…" id="cl-search" oninput="filterClients()" />
+      <div class="cu-tabs"><button class="cu-tab on" id="cu-ord-cumpl" onclick="cuOrden('cumpl')">Por cumplimiento</button><button class="cu-tab" id="cu-ord-nombre" onclick="cuOrden('nombre')">Por nombre</button></div>
       <div id="cl-list-items"><div class="loading">Cargando…</div></div>
+      <div class="cu-legend"><span><i class="done"></i>Entrenó</span><span><i class="miss"></i>Tenía rutina y no la hizo</span><span><i class="plan"></i>Planificado</span><span><i></i>Sin rutina</span></div>
       <button class="btn-add-p" onclick="openClientModal()">+ Agregar cliente</button>
     </div>
     <div class="detail-view" id="cl-detail">
@@ -3255,15 +3287,66 @@ function pMostrarHistorialEn(elId,nombre){
 // CLIENTES
 let clFiltered=[],clEditingId=null;
 function clRenderList(){clFiltered=[...pClientes];const activos=pClientes.filter(c=>c.estado==='activo').length;document.getElementById('cl-count').textContent=`${activos} activo${activos!==1?'s':''}`;clRenderFiltered();}
+// ── Cumplimiento semanal: por alumno, días entrenados contra días con rutina (lunes a domingo) ──
+let cuSemanaOffset=0,cuOrdenModo='cumpl',cuAbierto=null;
+const CU_DIAS=['L','M','M','J','V','S','D'],CU_DIAS_LARGO=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+function cuSemana(){const d=new Date(TODAY+'T00:00:00');const dow=d.getDay();d.setDate(d.getDate()+(dow===0?-6:1-dow)+cuSemanaOffset*7);
+  return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return localDateStr(x);});}
+function cuNombreEx(e){const n=e.nombre||'';if(isBiserie(e)){const b=parseBiserie(e);return b.nombreA+' + '+b.nombreB;}if(isCircuit(e))return 'Circuito '+n.replace('__CIRCUIT__','');return n;}
+function cuIndices(){ // se arma una vez por dibujo
+  const exs={},logs={},logEx={};
+  pAllEjercicios.forEach(e=>{if(!e.fecha_sesion||e._clientId==null)return;const k=e._clientId+'_'+e.fecha_sesion;(exs[k]=exs[k]||[]).push(e);});
+  pAllLogs.forEach(l=>{if(!l.fecha)return;const k=l.cliente_id+'_'+l.fecha;(logs[k]=logs[k]||[]).push(l);logEx[l.ejercicio_id+'_'+l.fecha]=1;});
+  return {exs,logs,logEx};
+}
+function cuAlumno(cid,dias,ix){
+  const r={estados:[],hechos:0,tocaban:0,plan:0,noHechos:[],comentario:null};
+  dias.forEach((ds,i)=>{
+    const exs=ix.exs[cid+'_'+ds]||[],logs=ix.logs[cid+'_'+ds]||[];
+    let st='';
+    if(logs.length){st='done';r.hechos++;r.tocaban++;
+      exs.forEach(e=>{if(e.completado===false&&ix.logEx[e.id+'_'+ds])r.noHechos.push(CU_DIAS_LARGO[i]+': '+cuNombreEx(e)+' (no completado)');});
+    }else if(exs.length){if(ds<TODAY){st='miss';r.tocaban++;r.noHechos.push(CU_DIAS_LARGO[i]+': no hizo la sesión');}else{st='plan';r.plan++;}}
+    r.estados.push(st);
+    logs.forEach(l=>{const c=pComentarioDe(l);if(c&&(!r.comentario||l.fecha>=r.comentario.fecha))r.comentario={fecha:l.fecha,txt:c};});
+  });
+  r.total=r.tocaban+r.plan;
+  r.ratio=r.tocaban?r.hechos/r.tocaban:null;
+  return r;
+}
+function cuCambiarSemana(n){cuSemanaOffset+=n;cuAbierto=null;clRenderFiltered();}
+function cuOrden(m){cuOrdenModo=m;document.getElementById('cu-ord-cumpl').classList.toggle('on',m==='cumpl');document.getElementById('cu-ord-nombre').classList.toggle('on',m==='nombre');clRenderFiltered();}
+function cuToggle(id){cuAbierto=cuAbierto===id?null:id;clRenderFiltered();}
+function cuRenderResumen(dias,datos){
+  const f=s=>new Date(s+'T00:00:00');const a=f(dias[0]),b=f(dias[6]);
+  const lbl=cuSemanaOffset===0?'Esta semana':cuSemanaOffset===-1?'Semana pasada':'Semana';
+  document.getElementById('cu-week-lbl').innerHTML=`${lbl}<br>${a.getDate()}${a.getMonth()!==b.getMonth()?' '+a.toLocaleDateString('es-UY',{month:'short'}):''} – ${b.getDate()} ${b.toLocaleDateString('es-UY',{month:'short'})}`;
+  let H=0,T=0,bajo=0;datos.forEach(d=>{H+=d.hechos;T+=d.tocaban;if(d.tocaban&&d.ratio<0.5)bajo++;});
+  document.getElementById('cu-sum').innerHTML=`<div><div class="v">${H}/${T}</div><div class="l">Días hechos</div></div><div><div class="v">${T?Math.round(H/T*100)+'%':'—'}</div><div class="l">Cumplimiento</div></div><div><div class="v ${bajo?'red':''}">${bajo}</div><div class="l">Bajo el 50%</div></div>`;
+}
 function clRenderFiltered(){
+  const dias=cuSemana(),ix=cuIndices();
+  cuRenderResumen(dias,pClientes.map(c=>cuAlumno(c.id,dias,ix)));
   if(!clFiltered.length){document.getElementById('cl-list-items').innerHTML='<div class="empty">No hay clientes aún.</div>';return;}
-  const sorted=[...clFiltered].sort((a,b)=>{const o={'trained':0,'pending':1,'none':2};return o[pGetActivityToday(a.id)]-o[pGetActivityToday(b.id)];});
-  document.getElementById('cl-list-items').innerHTML=sorted.map(c=>{const activity=pGetActivityToday(c.id);
-    return`<div class="client-card" onclick="clShowDetail(${c.id})"><div class="client-row">
-      <div class="avatar ${avClass(c.nombre)}">${avatarValido(c.avatar)?`<span class="av-clip">${avatarInner(c.avatar,c.nombre)}</span>`:escHtml(initials(c.nombre))}${activityDot(activity)}</div>
-      <div class="client-info"><div class="client-name">${c.nombre}</div><div class="client-sub">${c.objetivo||'—'} · ${c.edad?c.edad+' años':'—'}</div></div>
-      <span class="badge badge-${c.estado}">${c.estado==='activo'?'Activo':'Nuevo'}</span><span style="font-size:14px;color:var(--text2)">›</span>
-    </div></div>`;
+  const lista=clFiltered.map(c=>({c,d:cuAlumno(c.id,dias,ix)}));
+  const rango=d=>d.total===0?3:d.tocaban===0?2:d.ratio;
+  lista.sort((x,y)=>cuOrdenModo==='nombre'?x.c.nombre.localeCompare(y.c.nombre):(rango(x.d)-rango(y.d))||x.c.nombre.localeCompare(y.c.nombre));
+  document.getElementById('cl-list-items').innerHTML=lista.map(({c,d})=>{
+    const cuadros=d.estados.map((st,i)=>`<div class="cu-d ${st} ${dias[i]===TODAY?'today':''}">${CU_DIAS[i]}</div>`).join('');
+    const cls=d.ratio===null?'':d.ratio>=0.75?'ok':d.ratio<0.5?'bad':'';
+    const score=d.total===0?`<div class="n">—</div><div class="s">Sin rutina</div>`:`<div class="n ${cls}">${d.hechos}/${d.total}</div><div class="s">días</div>`;
+    const abierto=cuAbierto===c.id;
+    const det=!abierto?'':`<div class="cu-det" onclick="event.stopPropagation()">
+      ${d.total===0?`<div class="blk">No tiene rutina cargada esta semana.</div>`:`
+      <div class="blk"><div class="t">Semana</div>Entrenó ${d.hechos} de ${d.tocaban} día${d.tocaban!==1?'s':''} que ya pasaron${d.plan?` · ${d.plan!==1?`faltan ${d.plan} planificados`:`falta 1 planificado`}`:''}</div>
+      <div class="blk"><div class="t">No completado</div>${d.noHechos.length?d.noHechos.map(x=>`<div class="x">✕ ${escHtml(x)}</div>`).join(''):'Nada, viene al día.'}</div>`}
+      ${d.comentario?`<div class="blk"><div class="t">Último comentario (${new Date(d.comentario.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'short',day:'numeric'})})</div><div class="c">"${escHtml(d.comentario.txt)}"</div></div>`:''}
+      <button class="cu-go" onclick="clShowDetail(${c.id})">Ver ficha ›</button></div>`;
+    return`<div class="client-card" onclick="cuToggle(${c.id})"><div class="client-row">
+      <div class="avatar ${avClass(c.nombre)}">${avatarValido(c.avatar)?`<span class="av-clip">${avatarInner(c.avatar,c.nombre)}</span>`:escHtml(initials(c.nombre))}</div>
+      <div class="client-info"><div class="client-name">${escHtml(c.nombre)}${c.estado==='nuevo'?' <span class="badge badge-nuevo">Nuevo</span>':''}</div><div class="cu-days">${cuadros}</div></div>
+      <div class="cu-score">${score}</div>
+    </div>${det}</div>`;
   }).join('');
 }
 function filterClients(){const q=document.getElementById('cl-search').value.toLowerCase();clFiltered=pClientes.filter(c=>c.nombre.toLowerCase().includes(q)||(c.objetivo||'').toLowerCase().includes(q));clRenderFiltered();}
