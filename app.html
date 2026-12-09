@@ -2357,6 +2357,7 @@ function aRenderCard(){
   if(isBiserie(ex)){
     const {nombreA,dataA,nombreB,dataB}=parseBiserie(ex);
     const state=aSessionState[ex.id];
+    const prevBsA=aLogsPrevios(nombreA,aSelectedDate).pop();const prevBsB=aLogsPrevios(nombreB,aSelectedDate).pop();
     const numSeriesA=parseInt(dataA.series)||3;
     const numSeriesB=parseInt(dataB.series)||3;
     let seriesHtmlA='',seriesHtmlB='';
@@ -2370,6 +2371,7 @@ function aRenderCard(){
         <div class="biserie-ex-block">
           <div class="biserie-ex-block-label">Ejercicio A</div>
           <div class="biserie-ex-block-name">${nombreA}</div>
+          ${aUltimaVezHtml(prevBsA,'0.75rem')}
           ${dataA.nota?`<div class="ex-card-note" style="margin-bottom:0.75rem">${dataA.nota}</div>`:''}
           ${(dataA.series||dataA.peso||dataA.tiempo)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.75rem">${dataA.series?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.series} reps</span>`:''}${dataA.peso?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.peso} kg</span>`:''}${dataA.tiempo?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.tiempo}</span>`:''}</div>`:''}
           <div class="series-list">${colHeader}${seriesHtmlA}</div>
@@ -2378,6 +2380,7 @@ function aRenderCard(){
         <div class="biserie-ex-block">
           <div class="biserie-ex-block-label">Ejercicio B</div>
           <div class="biserie-ex-block-name">${nombreB}</div>
+          ${aUltimaVezHtml(prevBsB,'0.75rem')}
           ${dataB.nota?`<div class="ex-card-note" style="margin-bottom:0.75rem">${dataB.nota}</div>`:''}
           ${(dataB.series||dataB.peso||dataB.tiempo)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.75rem">${dataB.series?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.series} reps</span>`:''}${dataB.peso?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.peso} kg</span>`:''}${dataB.tiempo?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.tiempo}</span>`:''}</div>`:''}
           <div class="series-list">${colHeader}${seriesHtmlB}</div>
@@ -2431,11 +2434,11 @@ function aRenderCard(){
 
   // Ejercicio normal
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const prevLog=aLogs.slice().reverse().find(l=>l.ejercicio_id===ex.id&&l.fecha<aSelectedDate);
+  const prevLogs=aLogsPrevios(ex.nombre,aSelectedDate);const prevLog=prevLogs[prevLogs.length-1];
   const numSeries=parseInt(ex.series)||3;let seriesHtml='';
   for(let s=0;s<numSeries;s++){const sv=state.series[s]||{};seriesHtml+=`<div class="series-row"><div class="series-num">S${s+1}</div><div class="series-inputs"><input class="series-input" inputmode="decimal" id="s-peso-${s}" placeholder="kg" value="${sv.peso||''}" /><input class="series-input" inputmode="decimal" id="s-reps-${s}" onchange="if(this.value.trim())restStart()" placeholder="reps" value="${sv.reps||''}" /><input class="series-input" inputmode="decimal" id="s-rprir-${s}" placeholder="RPE/RIR" value="${sv.rprir||''}" /></div></div>`;}
   const rpeVal=state.rpe||'';
-  const exLogs=aLogs.filter(l=>l.ejercicio_id===ex.id&&l.fecha<aSelectedDate).slice(-5);
+  const exLogs=prevLogs.slice(-5);
   const histHtml=exLogs.map(l=>{const d=new Date(l.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'short',day:'numeric',month:'short'});const load=[l.series_realizadas,l.peso_usado,l.rpe?'RPE '+l.rpe:''].filter(Boolean).join(' · ');return`<div class="history-entry"><div class="history-date"><span class="i i-calendar"></span> ${d.toUpperCase()}</div>${load?`<div class="history-load">${load}</div>`:''}</div>`;}).join('');
   const commentOpen=state.status?'open':'';const commentColor=state.status==='done'?'green':state.status==='missed'?'red':'';
   document.getElementById('session-body').innerHTML=`
@@ -2455,7 +2458,7 @@ function aRenderCard(){
         ${ex.peso?`<div style="background:rgba(201,162,39,0.1);border:1px solid rgba(201,162,39,0.2);color:var(--green);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;font-family:var(--font-display)">${ex.peso} kg</div>`:''}
         ${ex.tiempo?`<div style="background:rgba(201,162,39,0.1);border:1px solid rgba(201,162,39,0.2);color:var(--green);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;font-family:var(--font-display)">${ex.tiempo}</div>`:''}
       </div>`:''}
-      ${prevLog?`<div style="font-size:12px;color:var(--green);background:rgba(201,162,39,0.06);border:1px solid rgba(201,162,39,0.15);padding:8px 12px;border-radius:8px;margin-bottom:1.25rem"><span class="i i-chart-column"></span> Última vez (${new Date(prevLog.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'numeric',month:'short'})}): ${prevLog.series_realizadas||[prevLog.peso_usado?prevLog.peso_usado+'kg':'',prevLog.rpe?'RPE '+prevLog.rpe:''].filter(Boolean).join(' · ')}</div>`:''}
+      ${aUltimaVezHtml(prevLog,'1.25rem')}
       <div class="series-list">
         <div style="display:flex;align-items:center;gap:6px;padding:0 0 6px;border-bottom:1px solid var(--border);margin-bottom:2px">
           <div style="width:28px"></div>
@@ -2929,6 +2932,31 @@ let aProgressMetric='peso',aProgressData=null;
 function _pgKey(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');}
 function _pgNum(t,re){const m=t.match(re);return m?parseFloat(m[1].replace(',','.')):null;}
 // Arma { clave: {nombre, puntos:[{fecha,peso,reps,rm,series,rpe,nota}]} } con un punto por fecha
+// Registros anteriores de un ejercicio, buscados por NOMBRE (cada día el profe crea otra fila en "ejercicios").
+// Incluye las veces que el ejercicio fue parte de una biserie (solo las series de esa parte).
+function aLogsPrevios(nombre,antesDe){
+  const k=_pgKey(nombre);if(!k)return[];
+  const exById={};aEjercicios.forEach(e=>{exById[e.id]=e;});
+  const out=[];
+  aLogs.forEach(l=>{
+    const ex=exById[l.ejercicio_id];if(!ex||isCircuit(ex)||!l.fecha||l.fecha>=antesDe)return;
+    if(isBiserie(ex)){
+      const {nombreA,nombreB}=parseBiserie(ex);
+      const partes=(l.series_realizadas||'').split(/\s\|\|?\s/).map(x=>x.trim()).filter(Boolean);
+      [['A-',nombreA],['B-',nombreB]].forEach(([pre,n])=>{
+        if(_pgKey(n)!==k)return;
+        const sr=partes.filter(x=>x.startsWith(pre)).map(x=>x.slice(2)).join(' | ');if(sr)out.push({id:l.id,fecha:l.fecha,series_realizadas:sr,peso_usado:'',rpe:l.rpe,nota:l.nota});
+      });
+    }else if(_pgKey(ex.nombre)===k)out.push(l);
+  });
+  return out.sort((a,b)=>a.fecha.localeCompare(b.fecha)||(a.id||0)-(b.id||0));
+}
+function aUltimaVezHtml(prev,mb){
+  if(!prev)return'';
+  const txt=prev.series_realizadas||[prev.peso_usado?prev.peso_usado+'kg':'',prev.rpe?'RPE '+prev.rpe:''].filter(Boolean).join(' · ');
+  if(!txt)return'';
+  return `<div style="font-size:12px;color:var(--green);background:rgba(201,162,39,0.06);border:1px solid rgba(201,162,39,0.15);padding:8px 12px;border-radius:8px;margin-bottom:${mb}"><span class="i i-chart-column"></span> Última vez (${new Date(prev.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'numeric',month:'short'})}): ${escHtml(txt)}</div>`;
+}
 function aProgresoPorEjercicio(){
   const exById={};aEjercicios.forEach(e=>{exById[e.id]=e;});
   const out={};
