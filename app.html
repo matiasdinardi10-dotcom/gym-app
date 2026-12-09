@@ -1055,6 +1055,26 @@ button:active, .nav-btn:active { transform:scale(0.96); }
 .home-sec{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--text2);text-transform:uppercase}
 #session-body{touch-action:pan-y}
 .home-sec .lk{background:none;border:none;color:var(--gold);font-family:var(--font-body);text-transform:none;letter-spacing:0;font-weight:600;font-size:14px;cursor:pointer;min-height:44px;padding:0 0 0 12px;display:flex;align-items:center;gap:6px}
+
+/* ════ VIDEO DE YOUTUBE DENTRO DE LA APP ════ */
+.yt-box{margin-bottom:14px}
+.yt-row{display:flex;align-items:center;gap:12px;width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;cursor:pointer;text-align:left;color:var(--text);font:inherit}
+.yt-abierto>.yt-row{display:none}
+.yt-th{position:relative;width:112px;height:63px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--surface-2)}
+.yt-th img{width:100%;height:100%;object-fit:cover;display:block;opacity:.8}
+.yt-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center}
+.yt-play::before{content:'';border-left:10px solid #0B0B0B;border-top:6px solid transparent;border-bottom:6px solid transparent;margin-left:3px}
+.yt-tx{display:flex;flex-direction:column;gap:3px}
+.yt-tx .a{font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--gold)}
+.yt-tx .b{font-size:12px;color:var(--text2)}
+.yt-player.open{margin:8px 0 4px}
+.yt-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+.yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.yt-bar button,.yt-bar a{background:none;border:none;color:var(--text2);font-size:13px;font-family:var(--font-body);min-height:44px;display:flex;align-items:center;text-decoration:none;cursor:pointer;padding:0 4px}
+.yt-bar a{color:var(--gold);font-weight:600}
+.yt-mini{background:none;font:inherit;cursor:pointer}
+.yt-ext{color:var(--gold);font-size:13px;text-decoration:none;font-weight:600}
 </style>
 </head>
 <body>
@@ -2159,7 +2179,7 @@ function aShowHome(){aSwitchTab('inicio');}
   try{
     const rows=await dbGet('plantillas',`cliente_ids=cs.%7B${aCurrentCliente.id}%7D&order=id.asc`);
     if(!rows.length){el.innerHTML='<div class="empty">Todavía no tenés rutinas asignadas.</div>';return;}
-    el.innerHTML=rows.map(p=>`<details class="p-section"><summary style="cursor:pointer;font-weight:700;font-family:var(--font-display);font-size:16px">${aPlEsc(p.nombre)}</summary><div style="margin-top:10px">${(p.ejercicios||[]).map(e=>`<div style="padding:9px 0;border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600">${aPlEsc(e.nombre)}</div>${e.series?`<div style="font-size:13px;color:var(--green);margin-top:2px">${aPlEsc(e.series)}</div>`:''}${e.link?`<div style="margin-top:4px"><a href="${aPlEsc(e.link)}" target="_blank" rel="noopener" style="color:#E0524A;font-size:12px;text-decoration:none"><span class="i i-play"></span> Ver video</a></div>`:''}</div>`).join('')}</div></details>`).join('');
+    el.innerHTML=rows.map(p=>`<details class="p-section"><summary style="cursor:pointer;font-weight:700;font-family:var(--font-display);font-size:16px">${aPlEsc(p.nombre)}</summary><div style="margin-top:10px">${(p.ejercicios||[]).map(e=>`<div style="padding:9px 0;border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600">${aPlEsc(e.nombre)}</div>${e.series?`<div style="font-size:13px;color:var(--green);margin-top:2px">${aPlEsc(e.series)}</div>`:''}${e.link?`<div style="margin-top:8px">${ytFilaHtml(e.link)}</div>`:''}</div>`).join('')}</div></details>`).join('');
   }catch(e){console.error(e);el.innerHTML='<div class="empty">No se pudieron cargar las rutinas.</div>';}
 }
 function aPlEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
@@ -2359,7 +2379,7 @@ function aRenderHome(){
       return`<div class="done-ex-card ${isExDone?'is-done':'is-missed'}">
         <div class="done-ex-header"><div class="done-ex-letter ${isExDone?'':'missed'}">${letters[i]||i+1}</div><div class="done-ex-name">${ex.nombre}</div><span class="done-ex-badge ${isExDone?'done':'missed'}">${isExDone?'✓ Hecho':'✕ No hecho'}</span><button onclick="aEditExercise(${ex.id})" style="margin-left:auto;background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--text2);cursor:pointer;padding:4px 10px;border-radius:20px;font-size:11px;white-space:nowrap;flex-shrink:0"><span class="i i-pencil"></span> Editar</button></div>
         ${prescribedTags.length?`<div class="done-ex-prescribed">${prescribedTags.map(t=>`<span class="prescribed-tag">${t}</span>`).join('')}${ex.nota?`<div class="prescribed-note">${ex.nota}</div>`:''}</div>`:ex.nota?`<div class="done-ex-prescribed"><div class="prescribed-note">${ex.nota}</div></div>`:''}
-        ${ex.link_youtube?`<a class="done-yt-link" href="${ex.link_youtube}" target="_blank"><span class="i i-play"></span> Ver video</a>`:''}
+        ${ex.link_youtube?`<div style="padding:0 1.1rem">${ytFilaHtml(ex.link_youtube)}</div>`:''}
         <div data-attach-ex="${ex.id}" style="padding:0 1.1rem"></div>
         ${seriesRows||comment?`<div class="done-ex-logged"><div class="done-ex-logged-title">Lo que registraste</div>${seriesRows}${comment?`<div class="done-ex-comment"><span class="i i-message-square"></span> "${comment}"</div>`:''}</div>`:''}
       </div>`;
@@ -2466,7 +2486,7 @@ function aRenderCard(){
           ${dataA.nota?`<div class="ex-card-note" style="margin-bottom:0.75rem">${dataA.nota}</div>`:''}
           ${(dataA.series||dataA.peso||dataA.tiempo)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.75rem">${dataA.series?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.series} reps</span>`:''}${dataA.peso?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.peso} kg</span>`:''}${dataA.tiempo?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataA.tiempo}</span>`:''}</div>`:''}
           <div class="series-list">${colHeader}${seriesHtmlA}</div>
-          ${dataA.yt?`<a class="ex-card-link yt" href="${dataA.yt}" target="_blank" style="display:inline-flex;margin-top:0.5rem"><span class="i i-play"></span> Video</a>`:''}
+          ${dataA.yt?`<div style="margin-top:0.75rem">${ytFilaHtml(dataA.yt)}</div>`:''}
         </div>
         <div class="biserie-ex-block">
           <div class="biserie-ex-block-label">Ejercicio B</div>
@@ -2475,7 +2495,7 @@ function aRenderCard(){
           ${dataB.nota?`<div class="ex-card-note" style="margin-bottom:0.75rem">${dataB.nota}</div>`:''}
           ${(dataB.series||dataB.peso||dataB.tiempo)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.75rem">${dataB.series?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.series} reps</span>`:''}${dataB.peso?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.peso} kg</span>`:''}${dataB.tiempo?`<span style="background:rgba(222,196,120,0.1);border:1px solid rgba(222,196,120,0.2);color:#DEC478;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500">${dataB.tiempo}</span>`:''}</div>`:''}
           <div class="series-list">${colHeader}${seriesHtmlB}</div>
-          ${dataB.yt?`<a class="ex-card-link yt" href="${dataB.yt}" target="_blank" style="display:inline-flex;margin-top:0.5rem"><span class="i i-play"></span> Video</a>`:''}
+          ${dataB.yt?`<div style="margin-top:0.75rem">${ytFilaHtml(dataB.yt)}</div>`:''}
         </div>
         <div class="action-btns" style="margin-top:1rem">
           <button class="btn-missed ${state.status==='missed'?'active':''}" onclick="aSetStatus('missed')">✕ No completado</button>
@@ -2496,10 +2516,10 @@ function aRenderCard(){
   if(isCircuit(ex)){
     const {nombre,modalidad,items}=parseCircuit(ex);
     const commentOpen=state.status?'open':'';const commentColor=state.status==='done'?'green':state.status==='missed'?'red':'';
-    const itemsHtml=items.map(it=>`<div class="circuit-session-item">
+    const itemsHtml=items.map(it=>`<div data-ytwrap><div class="circuit-session-item">
       <span class="circuit-session-item-name">${it.nombre}</span>
-      ${it.yt?`<a class="circuit-item-yt" href="${it.yt}" target="_blank"><span class="i i-play"></span> Video</a>`:''}
-    </div>`).join('');
+      ${it.yt?ytMiniHtml(it.yt):''}
+    </div><div class="yt-player"></div></div>`).join('');
     document.getElementById('session-body').innerHTML=`
       <div class="circuit-session-card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:0.75rem">
@@ -2539,7 +2559,6 @@ function aRenderCard(){
         <div><div class="ex-card-name">${ex.nombre}</div>
           <div class="ex-card-links">
             ${exLogs.length?`<span class="ex-card-link" onclick="aToggleHistory('hist-${ex.id}')"><span class="i i-history"></span> Historial</span>`:''}
-            ${ex.link_youtube?`<a class="ex-card-link yt" href="${ex.link_youtube}" target="_blank"><span class="i i-play"></span> Video</a>`:''}
           </div>
         </div>
       </div>
@@ -2549,6 +2568,7 @@ function aRenderCard(){
         ${ex.peso?`<div style="background:rgba(201,162,39,0.1);border:1px solid rgba(201,162,39,0.2);color:var(--green);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;font-family:var(--font-display)">${ex.peso} kg</div>`:''}
         ${ex.tiempo?`<div style="background:rgba(201,162,39,0.1);border:1px solid rgba(201,162,39,0.2);color:var(--green);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;font-family:var(--font-display)">${ex.tiempo}</div>`:''}
       </div>`:''}
+      ${ytFilaHtml(ex.link_youtube)}
       ${aUltimaVezHtml(prevLog,'1.25rem')}
       <div class="series-list">
         <div style="display:flex;align-items:center;gap:6px;padding:0 0 6px;border-bottom:1px solid var(--border);margin-bottom:2px">
@@ -2647,7 +2667,7 @@ function aSwipeIr(dir){
   const pintar=()=>{raf=0;const dir=dx<0?1:-1;const d=aSwipePuede(dir)?dx:dx*0.3; // en los extremos, resistencia
     body.style.transform=`translateX(${d}px)`;body.style.opacity=String(1-Math.min(Math.abs(d)/(body.offsetWidth||400),1)*0.5);};
   body.addEventListener('touchstart',e=>{
-    if(e.touches.length!==1||e.target.closest('input,textarea,select,video,.rest-row,#rest-pill')){x0=null;return;}
+    if(e.touches.length!==1||e.target.closest('input,textarea,select,video,iframe,.yt-player,.rest-row,#rest-pill')){x0=null;return;}
     x0=xUlt=e.touches[0].clientX;y0=e.touches[0].clientY;tUlt=performance.now();dx=0;vel=0;lock=null;
   },{passive:true});
   body.addEventListener('touchmove',e=>{
@@ -3072,6 +3092,24 @@ let aProgressMetric='peso',aProgressData=null;
 function _pgKey(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');}
 function _pgNum(t,re){const m=t.match(re);return m?parseFloat(m[1].replace(',','.')):null;}
 // Arma { clave: {nombre, puntos:[{fecha,peso,reps,rm,series,rpe,nota}]} } con un punto por fecha
+// ── Videos de YouTube dentro de la app ──
+// Solo se carga la portada chiquita; el reproductor (youtube-nocookie) se carga recién al tocar.
+function ytId(u){const m=String(u||'').trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/))([A-Za-z0-9_-]{11})/);return m?m[1]:null;}
+function ytLinkHtml(url,txt){const u=String(url||'');if(!/^https?:\/\//i.test(u))return '';return `<a class="yt-ext" href="${escHtml(u)}" target="_blank" rel="noopener"><span class="i i-play"></span> ${txt||'Ver video'}</a>`;}
+function ytFilaHtml(url){
+  const id=ytId(url);if(!id)return url?`<div style="margin-bottom:12px">${ytLinkHtml(url)}</div>`:'';
+  return `<div class="yt-box" data-ytwrap><button type="button" class="yt-row" onclick="ytAbrir(this,'${id}')"><span class="yt-th"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="yt-play"></span></span><span class="yt-tx"><span class="a">Ver video</span><span class="b">Tocá para verlo acá</span></span></button><div class="yt-player"></div></div>`;
+}
+function ytMiniHtml(url){const id=ytId(url);if(!id)return ytLinkHtml(url,'Video');return `<button type="button" class="circuit-item-yt yt-mini" onclick="ytAbrir(this,'${id}')"><span class="i i-play"></span> Video</button>`;}
+function ytAbrir(btn,id){
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+  if(navigator.onLine===false){showToast('Sin conexión: el video necesita internet');return;}
+  document.querySelectorAll('.yt-player.open').forEach(p=>ytCerrar(p));
+  const box=btn.closest('[data-ytwrap]');const p=box&&box.querySelector('.yt-player');if(!p)return;
+  p.innerHTML=`<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Video del ejercicio" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><div class="yt-bar"><button type="button" onclick="ytCerrar(this)">✕ Cerrar</button><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Abrir en YouTube ↗</a></div>`;
+  p.classList.add('open');box.classList.add('yt-abierto');
+}
+function ytCerrar(el){const p=el.classList&&el.classList.contains('yt-player')?el:el.closest('.yt-player');if(!p)return;p.innerHTML='';p.classList.remove('open');const box=p.closest('[data-ytwrap]');if(box)box.classList.remove('yt-abierto');}
 // Registros anteriores de un ejercicio, buscados por NOMBRE (cada día el profe crea otra fila en "ejercicios").
 // Incluye las veces que el ejercicio fue parte de una biserie (solo las series de esa parte).
 function aLogsPrevios(nombre,antesDe){
