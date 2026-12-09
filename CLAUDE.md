@@ -23,7 +23,7 @@ La sesión se guarda en el teléfono con `authStore` (`localStorage`; si no se p
 
 ### Panel profe (admin) — `#panel-profe`
 Navegación inferior con 4 pantallas (`pSwitchScreen`):
-- **Clientes** (`#p-screen-clientes`): lista de alumnos con indicador de actividad de hoy (entrenó / sesión pendiente / sin sesión), buscador, detalle, alta/edición/baja de clientes.
+- **Clientes** (`#p-screen-clientes`): **cumplimiento semanal** (semana lunes–domingo con flechas, resumen días hechos / % / bajo el 50%, y en cada alumno 7 cuadraditos: entrenó / tenía rutina y no la hizo / planificado / sin rutina, más `hechos/total`), orden "Por cumplimiento" o "Por nombre", buscador; tocar un alumno abre el detalle (no completados, último comentario, "Ver ficha"); alta/edición/baja de clientes.
 - **Rutinas** (`#p-screen-rutinas`): selector de alumno + 3 sub-pestañas (`rutSwitchTab`):
   - *Rutina*: calendario/tira de días y la rutina día a día de ese alumno (agregar ejercicio, biserie o circuito; editar; borrar; reordenar). Muestra historial de cargas por ejercicio.
   - *Sesiones*: lo que el alumno registró, agrupado por fecha (`rutLoadSesionesAlumno`).
@@ -110,6 +110,7 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 - **`initProfe()`** (≈2256): carga en paralelo `clientes` y `biblioteca_ejercicios` con `dbGet`, y `sesiones`, `rutinas`, `ejercicios`, `logs_entrenamiento` con `dbGetAll`. Mapea `rutina_id → cliente_id` para poner `_clientId` en cada ejercicio. Llena los `<select>` de cliente y llama `clRenderList`, `rutBuildCalStrip`, `rutRenderDay`, `rutRenderBiblioteca`.
 - **`pSwitchScreen(name)`**: `'clientes' | 'rutinas' | 'biblioteca' | 'plantillas'`. Al entrar a biblioteca llama `rutRenderBiblioteca`; a plantillas, `plRender`.
 - Selector de alumno en Rutinas con foto: botón `#rut-cli-btn` + hoja `#cli-modal` (`openClientPicker`, `renderClientPickerList` con buscador, `pickClient`, `rutRenderClientBtn`, `cliAvatarHtml`). El `<select id="rut-sel-cliente">` sigue existiendo (oculto) porque otras funciones lo usan.
+- Cumplimiento semanal (solo lectura, con lo ya cargado en `pAllEjercicios`/`pAllLogs`): `cuSemana` (7 fechas según `cuSemanaOffset`), `cuIndices`, `cuAlumno` (día con logs = entrenó; con ejercicios sin logs y fecha < hoy = no la hizo; hoy o futuro = planificado; ejercicio con log y `completado:false` = no completado), `cuRenderResumen`, `cuCambiarSemana`, `cuOrden`, `cuToggle` (`cuAbierto`). Lo dibuja `clRenderFiltered`.
 - Clientes: `clRenderList`, `clRenderFiltered`, `filterClients`, `clShowDetail`, `showClientList`, `openClientModal`, `openEditClientModal`, `saveClient`, `deleteClient`, `pGetActivityToday`, `activityDot`.
 - Historial de cargas **y comentarios del alumno**: `pGetLoadHistory` (por nombre de ejercicio), `pComentarioDe` (nota del log o `devolucion`), `pComentarioHtml`, `pRenderLoadHistoryBlock` (rutina del día), `pRenderModalLoadHistory` (últimas 3 cargas + comentarios anteriores), `pMostrarHistorialEn` (al escribir el nombre en Agregar ejercicio y al abrir Editar ejercicio).
 - **Calendario de rutinas del profe**: `rutBuildCalStrip` (tira de 14 días alrededor de hoy + `rutStripOffset`), `rutSelectDate`, `rutShiftStrip(±14)`, `rutPickDate` (input date + botón "Hoy"), `rutOnClientChange`, `rutSwitchTab`.
