@@ -5067,12 +5067,12 @@ function timerNextPhase(desdeAhora){
 }
 
 // ════ SONIDO ════
-// Los pitidos usan tonos agudos (2–3 kHz, donde el oído es más sensible) con onda cuadrada y al máximo
-// nivel digital, para que se distingan aunque suene música. En iPhone (Safari 16.4+) se pide al sistema
-// que baje la música mientras suena el pitido (audioSession "transient").
+// En iPhone (Safari 16.4+) el audio de la app se marca "ambient": se MEZCLA con la música del alumno
+// (Spotify, etc.) sin pararla. Antes era "transient" y la música se pausaba con cada pitido.
+// Contra: con el teléfono en silencio (botón lateral) los pitidos no suenan.
 let _audioCtx = null;
 function getAudioCtx(){
-  try{if(navigator.audioSession&&navigator.audioSession.type!=='transient')navigator.audioSession.type='transient';}catch(e){}
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='ambient')navigator.audioSession.type='ambient';}catch(e){}
   if(!_audioCtx){
     try{ _audioCtx = new(window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
   }
