@@ -3045,7 +3045,7 @@ function restTick(){
 function restFinish(){const label=restState.label;restStop();restAlarm(label);}
 function restAlarm(label){
   const msg=label==='ejercicio'?'¡Terminó el descanso! Vamos al próximo ejercicio':'¡Terminó el descanso! A la próxima serie';
-  if(vozActiva()&&('speechSynthesis' in window)){playBeep(1047,0.3,1,0);playBeep(1568,0.45,1,140);decir('¡A entrenar!',480);}else sonidoFin();
+  if(vozActiva()&&('speechSynthesis' in window)){pitidoInicio(1);decir('¡A entrenar!',280);}else sonidoFin();
   try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700]);}catch(e){}
   showToast(msg);
   if(document.visibilityState!=='visible')restNotify(msg);
@@ -5086,6 +5086,35 @@ function getAudioCtx(){
 function unlockAudio(){
   const ctx=getAudioCtx();
   if(ctx && ctx.state==='suspended') ctx.resume();
+  sfxCargar();
+}
+// Pitidos grabados (Mixkit, licencia libre): 'corto' = "3, 2, 1"; 'inicio' = pitido más agudo al arrancar la fase.
+// Se bajan y decodifican una sola vez; si todavía no están (o fallan), se usa la campana sintetizada (playBeep).
+const SFX_URLS={corto:'/beep-corto.mp3',inicio:'/beep-inicio.mp3'};
+const SFX={},_sfxPidiendo={};
+function sfxCargar(){
+  const ctx=getAudioCtx();if(!ctx||!window.fetch)return;
+  Object.keys(SFX_URLS).forEach(k=>{
+    if(SFX[k]||_sfxPidiendo[k])return;
+    _sfxPidiendo[k]=true;
+    fetch(SFX_URLS[k]).then(r=>{if(!r.ok)throw new Error('sfx');return r.arrayBuffer();})
+      .then(b=>new Promise((ok,ko)=>ctx.decodeAudioData(b,ok,ko)))
+      .then(buf=>{SFX[k]=buf;})
+      .catch(()=>{})
+      .finally(()=>{_sfxPidiendo[k]=false;});
+  });
+}
+// Devuelve true si sonó el archivo; false para que quien llama use el sonido de respaldo.
+function sfx(k,vol=1,delay=0){
+  const ctx=getAudioCtx();if(!ctx)return false;
+  if(!SFX[k]){sfxCargar();return false;}
+  try{
+    const src=ctx.createBufferSource();src.buffer=SFX[k];
+    const g=ctx.createGain();g.gain.value=vol;
+    src.connect(g);g.connect(audioMaster(ctx));
+    src.start(ctx.currentTime+0.01+delay/1000);
+    return true;
+  }catch(e){return false;}
 }
 document.addEventListener('touchstart', unlockAudio, {passive:true});
 document.addEventListener('touchend', unlockAudio, {passive:true});
@@ -5147,35 +5176,39 @@ function vozPreparar(){
   if(_vozLista||!('speechSynthesis' in window))return;
   try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);_vozLista=true;}catch(e){}
 }
-function decir(texto,delayMs){
+// lento=true: más pausado para que se entienda mejor (lo usa "Descansar")
+function decir(texto,delayMs,lento){
   if(!vozActiva()||!('speechSynthesis' in window))return;
   const go=()=>{
     try{
       speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(texto);
       u.lang=_voz?.lang||'es-ES';if(_voz)u.voice=_voz;
-      u.rate=1.05;u.pitch=1;u.volume=1;
+      u.rate=lento?0.85:1.05;u.pitch=1;u.volume=1;
       speechSynthesis.speak(u);
     }catch(e){}
   };
   delayMs?setTimeout(go,delayMs):go();
 }
-// Sonidos por fase del timer de intervalos (con voz: un pitido corto y después la palabra)
+// Pitido de arranque de fase (el agudo, distinto a los del "3, 2, 1"). vol más bajo antes de "Descansar"
+// para que la voz se escuche más fuerte en comparación.
+function pitidoInicio(vol){ if(!sfx('inicio',vol)){playBeep(1047,0.3,vol,0);playBeep(1568,0.45,vol,140);} }
+// Sonidos por fase del timer de intervalos: pitido de arranque y enseguida la palabra
 function sonidoFase(phase){
   const voz=vozActiva()&&('speechSynthesis' in window);
-  if(phase==='work'){        // dos notas que suben: ¡a trabajar!
-    playBeep(1047,0.3,1,0);playBeep(1568,0.45,1,140);
-    if(voz)decir('Entrenar',420);else playBeep(2093,0.6,0.9,300);
+  if(phase==='work'){
+    pitidoInicio(1);
+    if(voz)decir('Entrenar',280);else playBeep(2093,0.6,0.9,300);
   }
-  else if(phase==='rest'){   // dos notas que bajan: a descansar
-    playBeep(1319,0.35,0.9,0);playBeep(880,0.55,0.9,170);
-    if(voz)decir('Descansar',480);
+  else if(phase==='rest'){
+    pitidoInicio(voz?0.6:0.9);
+    if(voz)decir('Descansar',280,true);
   }
   else if(phase==='rest-cycle'){
-    [0,220,440].forEach(d=>playBeep(880,0.4,0.9,d));
-    if(voz)decir('Descansar. Fin del ciclo',650);
+    pitidoInicio(voz?0.6:0.9);
+    if(voz)decir('Descansar. Fin del ciclo',280,true);
   }
-  else if(phase==='prepare'){ playBeep(784,0.4,0.9,0); decir('Preparate',300); }
+  else if(phase==='prepare'){ if(!sfx('corto',0.9))playBeep(784,0.4,0.9,0); decir('Preparate',250); }
   else if(phase==='done'){ // fin del circuito: solo la voz (sin arpegio). Sin voz: una sola nota corta
     if(voz)decir('Entrenamiento terminado',0);else playBeep(1047,0.5,0.9,0);
   }
@@ -5188,7 +5221,7 @@ function sonidoFin(){
 // Compatibilidad: otras partes de la app llaman a timerVibrate()
 function timerVibrate(){ sonidoFase(timerState.phase); try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){} }
 function timerCountdownBeep(){
-  playBeep(880,0.18,0.7,0); // "tic" suave de los últimos 3 segundos
+  if(!sfx('corto',0.9))playBeep(880,0.18,0.7,0); // pitido de los últimos 3 segundos ("3, 2, 1")
 }
 
 if('serviceWorker' in navigator){

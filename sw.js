@@ -1,7 +1,7 @@
 // Service worker de MD Pro Training.
 // Estrategia: primero la red; si no hay conexión, lo último guardado. Así la app abre aunque no haya señal.
 // Si se agregan archivos, sumarlos a ASSETS y subir la versión de CACHE_NAME.
-const CACHE_NAME = 'md-pro-training-v12';
+const CACHE_NAME = 'md-pro-training-v13';
 const ASSETS = [
   '/app.html',
   '/manifest.json',
@@ -9,7 +9,9 @@ const ASSETS = [
   '/icon-md-512.png',
   '/apple-touch-icon-md.png',
   '/logo-md.jpg',
-  '/fondo-md.jpg'
+  '/fondo-md.jpg',
+  '/beep-corto.mp3',
+  '/beep-inicio.mp3'
 ];
 
 self.addEventListener('install', e => {
