@@ -2291,11 +2291,11 @@ function aRenderCircuitPreview(ex, idx){
 // ── Tarjeta "Hoy" del Inicio del alumno ──
 function aNombreCorto(ex){const n=ex.nombre||'';if(isBiserie(ex)){const b=parseBiserie(ex);return b.nombreA+' + '+b.nombreB;}if(isCircuit(ex))return n.replace('__CIRCUIT__','')||'Circuito';return n;}
 function aLimiteVisible(){const d=new Date(TODAY+'T00:00:00');d.setDate(d.getDate()+7);const dow=d.getDay();d.setDate(d.getDate()+(dow===0?0:7-dow));return localDateStr(d);} // domingo de la semana que viene
-// "2 circuitos, 1 biserie y 4 ejercicios": cuenta por tipo
+// "2 circuitos y 4 ejercicios": circuitos aparte; cada biserie cuenta como 2 ejercicios
 function aResumenTipos(exs){
-  const c=exs.filter(isCircuit).length,b=exs.filter(e=>!isCircuit(e)&&isBiserie(e)).length,n=exs.length-c-b;
-  const p=[];if(c)p.push(c+' circuito'+(c!==1?'s':''));if(b)p.push(b+' biserie'+(b!==1?'s':''));if(n)p.push(n+' ejercicio'+(n!==1?'s':''));
-  return p.length>1?p.slice(0,-1).join(', ')+' y '+p[p.length-1]:(p[0]||'');
+  const c=exs.filter(isCircuit).length,b=exs.filter(e=>!isCircuit(e)&&isBiserie(e)).length,n=exs.length-c-b+2*b;
+  const p=[];if(c)p.push(c+' circuito'+(c!==1?'s':''));if(n)p.push(n+' ejercicio'+(n!==1?'s':''));
+  return p.join(' y ');
 }
 function aProximaSesion(desde){
   const lim=aLimiteVisible();let f=null;
