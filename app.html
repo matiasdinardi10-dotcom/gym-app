@@ -2291,10 +2291,16 @@ function aRenderCircuitPreview(ex, idx){
 // ── Tarjeta "Hoy" del Inicio del alumno ──
 function aNombreCorto(ex){const n=ex.nombre||'';if(isBiserie(ex)){const b=parseBiserie(ex);return b.nombreA+' + '+b.nombreB;}if(isCircuit(ex))return n.replace('__CIRCUIT__','')||'Circuito';return n;}
 function aLimiteVisible(){const d=new Date(TODAY+'T00:00:00');d.setDate(d.getDate()+7);const dow=d.getDay();d.setDate(d.getDate()+(dow===0?0:7-dow));return localDateStr(d);} // domingo de la semana que viene
+// "2 circuitos, 1 biserie y 4 ejercicios": cuenta por tipo
+function aResumenTipos(exs){
+  const c=exs.filter(isCircuit).length,b=exs.filter(e=>!isCircuit(e)&&isBiserie(e)).length,n=exs.length-c-b;
+  const p=[];if(c)p.push(c+' circuito'+(c!==1?'s':''));if(b)p.push(b+' biserie'+(b!==1?'s':''));if(n)p.push(n+' ejercicio'+(n!==1?'s':''));
+  return p.length>1?p.slice(0,-1).join(', ')+' y '+p[p.length-1]:(p[0]||'');
+}
 function aProximaSesion(desde){
   const lim=aLimiteVisible();let f=null;
   aEjercicios.forEach(e=>{const x=e.fecha_sesion;if(x&&x>desde&&x>=TODAY&&x<=lim&&(!f||x<f))f=x;});
-  return f?{fecha:f,n:aEjercicios.filter(e=>e.fecha_sesion===f).length}:null;
+  return f?{fecha:f,txt:aResumenTipos(aEjercicios.filter(e=>e.fecha_sesion===f))}:null;
 }
 function aIrAFecha(ds){aWeekOffset=Math.round((new Date(ds+'T00:00:00')-new Date(TODAY+'T00:00:00'))/86400000);aSelectDay(ds);window.scrollTo(0,0);}
 function aRecordsDelDia(fecha){
@@ -2332,7 +2338,7 @@ function aRenderHome(){
     const proxTxt=prox?new Date(prox.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric'}):'';
     el.innerHTML=`<div class="hoy-card rest"><div class="hoy-k">${diaTxt}</div><div class="hoy-h">${isToday?'Descansás':'Sin rutina'}</div>
       <div class="hoy-s">${isToday?'Recuperar también es entrenar.':'No hay ejercicios para este día.'}</div>
-      ${prox?`<div class="hoy-meta" style="margin-top:12px"><span>Próxima: <b>${proxTxt}</b> · ${prox.n} ejercicio${prox.n!==1?'s':''}</span></div>
+      ${prox?`<div class="hoy-meta" style="margin-top:12px"><span>Próxima: <b>${proxTxt}</b> · ${prox.txt}</span></div>
       <button class="hoy-cta ghost" onclick="aIrAFecha('${prox.fecha}')">Ver próxima sesión ›</button>`:''}</div>
       ${aSecHtml('')}<div class="motivational">${quote}</div>`;
     return;}
@@ -2434,7 +2440,7 @@ function aRenderHome(){
     </div>`;
   }).join('');
   el.innerHTML=`
-    <div class="hoy-card"><div class="hoy-k">${diaTxt} te toca</div><div class="hoy-h">${exs.length} ejercicio${exs.length!==1?'s':''}</div>
+    <div class="hoy-card"><div class="hoy-k">${diaTxt} te toca</div><div class="hoy-h">${aResumenTipos(exs)}</div>
       <div class="hoy-s">${escHtml(exs.map(aNombreCorto).join(', ').slice(0,90))}${exs.map(aNombreCorto).join(', ').length>90?'…':''}</div>
       <div class="hoy-bar"><i style="width:${Math.round(done/exs.length*100)}%"></i></div>
       <div class="hoy-meta"><span>${done} de ${exs.length} hecho${exs.length!==1?'s':''}</span>${aRachaHtml()}</div>
