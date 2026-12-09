@@ -11,7 +11,7 @@ Los números de línea son aproximados (referencia al momento de escribir esto);
 PWA de entrenamiento personal, en español (Uruguay). Un único archivo `app.html` con HTML + CSS + JS inline, sin build, sin frameworks, sin dependencias npm. Backend: Supabase (REST + Auth). Hosting: Vercel.
 
 **Login** (`doLogin`): autentica contra Supabase Auth (email + contraseña). Si el email es igual a la constante `PROFE_EMAIL` → panel profe (`initProfe`). Si no, busca el email en la tabla `clientes`; si existe → panel alumno (`initAlumno`); si no existe, muestra "No encontramos tu cuenta".
-La sesión se guarda en `sessionStorage` (`auth_token`, `auth_refresh`, `auth_exp`, `auth_email`, `rol`, `cliente_id`) y `window.onload` la restaura.
+La sesión se guarda en el teléfono con `authStore` (`localStorage`; si no se puede, `sessionStorage`): claves `AUTH_KEYS` = `auth_token`, `auth_refresh`, `auth_exp`, `auth_email`, `rol`, `cliente_id`. `window.onload` la restaura, así el alumno no ingresa cada vez que abre la app; si el pase venció se renueva solo y sin internet entra igual con la copia guardada. `doLogout` → `authStore.clear()` borra solo esas claves. (Antes estaba en `sessionStorage` y se perdía al cerrar la app; una sesión vieja se pasa sola a `localStorage`.)
 **Registro** (`doRegister`): crea el usuario en Supabase Auth (con `nombre/edad/objetivo` en metadata) y la fila en `clientes` (`estado:'nuevo'`); con la seguridad activa la crea el trigger `app_alta_cliente`.
 
 ### Seguridad (claves y permisos)
@@ -76,7 +76,7 @@ Navegación inferior con 4 pestañas (`aSwitchTab`): **Inicio**, **Timer**, **Pr
 ### JS — Config y helpers (≈1078–1200)
 - Constantes: `SB_URL`, `SB_KEY`, `SBH` (headers), `PROFE_EMAIL`, `TODAY = localDateStr()`, `DAYS`, `QUOTES`.
 - `localDateStr(date)`: fecha local `YYYY-MM-DD`.
-- Sesión/seguridad: `authSave`, `authRefresh`, `authToken`, `authHeaders`, `sbFetch`, `sessionExpired`.
+- Sesión/seguridad: `authStore`, `authSave`, `authRefresh`, `authToken`, `authHeaders`, `sbFetch`, `sessionExpired`.
 - Sin conexión: `offlineSave`/`offlineLoad` (copia en `localStorage` `off_<tabla>?<query>` solo para el alumno y tablas `OFFLINE_TABLES`), `setOfflineBanner`.
 - Helpers DB: `dbGet`, `dbPost`, `dbPatch`, `dbDelete`, `dbGetAll` (ver sección 4).
 - Íconos: clases CSS `<span class="i i-<nombre>"></span>` (Lucide, ISC, como máscara). No usar emojis en la UI.

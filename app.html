@@ -1498,14 +1498,25 @@ const BISERIE_PREFIX = '__BISERIE__';
 // Por sí sola NO da acceso a los datos: cada consulta viaja con el token del usuario logueado y
 // Supabase (políticas RLS, ver supabase/seguridad.sql) decide qué puede ver o cambiar cada uno:
 // el profe todo, cada alumno solo lo suyo. La clave SECRETA (service_role) nunca va en este archivo.
+// Sesión guardada en el teléfono (localStorage): el alumno no tiene que ingresar cada vez que abre la app.
+// "Cerrar sesión" la borra. Si el navegador no deja guardar (modo privado), se usa sessionStorage como antes.
+const AUTH_KEYS=['auth_token','auth_refresh','auth_exp','auth_email','rol','cliente_id'];
+const authStore={
+  _s(){try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return localStorage;}catch(e){return sessionStorage;}},
+  get(k){try{return this._s().getItem(k);}catch(e){return null;}},
+  set(k,v){try{this._s().setItem(k,v);}catch(e){}},
+  clear(){AUTH_KEYS.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}try{sessionStorage.removeItem(k);}catch(e){}});}
+};
+// Pasar una sesión abierta con la versión anterior (sessionStorage) a la nueva
+try{if(!localStorage.getItem('auth_token')&&sessionStorage.getItem('auth_token'))AUTH_KEYS.forEach(k=>{const v=sessionStorage.getItem(k);if(v!==null)localStorage.setItem(k,v);});}catch(e){}
 function authSave(d){
-  sessionStorage.setItem('auth_token',d.access_token);
-  if(d.refresh_token)sessionStorage.setItem('auth_refresh',d.refresh_token);
-  sessionStorage.setItem('auth_exp',String(d.expires_at?d.expires_at*1000:Date.now()+(d.expires_in||3600)*1000));
+  authStore.set('auth_token',d.access_token);
+  if(d.refresh_token)authStore.set('auth_refresh',d.refresh_token);
+  authStore.set('auth_exp',String(d.expires_at?d.expires_at*1000:Date.now()+(d.expires_in||3600)*1000));
 }
 let _authRefreshing=null;
 async function authRefresh(){
-  const rt=sessionStorage.getItem('auth_refresh');if(!rt)return 'sin-refresh';
+  const rt=authStore.get('auth_refresh');if(!rt)return 'sin-refresh';
   if(!_authRefreshing)_authRefreshing=(async()=>{
     try{
       const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({refresh_token:rt})});
@@ -1517,16 +1528,16 @@ async function authRefresh(){
   return _authRefreshing;
 }
 async function authToken(){
-  const tok=sessionStorage.getItem('auth_token');if(!tok)return null;
-  const exp=+sessionStorage.getItem('auth_exp')||0;
+  const tok=authStore.get('auth_token');if(!tok)return null;
+  const exp=+authStore.get('auth_exp')||0;
   if(exp&&exp-Date.now()<90000){
     const res=await authRefresh();
     if(res==='invalido'){sessionExpired();throw new Error('sesión vencida');}
   }
-  return sessionStorage.getItem('auth_token');
+  return authStore.get('auth_token');
 }
 function sessionExpired(){
-  if(!sessionStorage.getItem('auth_token'))return;
+  if(!authStore.get('auth_token'))return;
   doLogout();showToast('Tu sesión venció. Ingresá de nuevo.',true);
 }
 async function authHeaders(extra){
@@ -1536,8 +1547,8 @@ async function authHeaders(extra){
 // fetch a Supabase con el token del usuario; si el token venció, lo renueva y reintenta una vez
 async function sbFetch(url,opts={},retry=true){
   const r=await fetch(url,{...opts,headers:await authHeaders(opts.headers)});
-  if(r.status===401&&sessionStorage.getItem('auth_token')){
-    if(retry&&sessionStorage.getItem('auth_refresh')){sessionStorage.setItem('auth_exp','1');return sbFetch(url,opts,false);}
+  if(r.status===401&&authStore.get('auth_token')){
+    if(retry&&authStore.get('auth_refresh')){authStore.set('auth_exp','1');return sbFetch(url,opts,false);}
     sessionExpired();
   }
   return r;
@@ -1547,7 +1558,7 @@ async function sbFetch(url,opts={},retry=true){
 const OFFLINE_TABLES=['rutinas','ejercicios','logs_entrenamiento','plantillas','clientes'];
 function offlineKey(t,p){return 'off_'+t+'?'+p;}
 function offlineSave(t,p,rows){
-  if(sessionStorage.getItem('rol')!=='alumno'||!OFFLINE_TABLES.includes(t))return;
+  if(authStore.get('rol')!=='alumno'||!OFFLINE_TABLES.includes(t))return;
   try{localStorage.setItem(offlineKey(t,p),JSON.stringify(rows));}catch(e){}
 }
 function offlineLoad(t,p){
@@ -1735,7 +1746,7 @@ async function asegurarFichaAlumno(email,user){
 async function entrarComoAlumno(email,user){
   const cli=await asegurarFichaAlumno(email,user);
   if(!cli)return false;
-  aCurrentCliente=cli;sessionStorage.setItem('rol','alumno');sessionStorage.setItem('cliente_id',cli.id);
+  aCurrentCliente=cli;authStore.set('rol','alumno');authStore.set('cliente_id',cli.id);
   await initAlumno();return true;
 }
 let _authOcupado=false;
@@ -1750,10 +1761,10 @@ async function doLogin(){
     const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=password`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY},body:JSON.stringify({email,password})});
     const data=await r.json().catch(()=>({}));
     if(!r.ok||data.error||!data.access_token){authMostrarError('login-error',authErrorTexto(data,r.status));return;}
-    authSave(data);sessionStorage.setItem('auth_email',email);
-    if(email===PROFE_EMAIL){sessionStorage.setItem('rol','profe');await initProfe();return;}
+    authSave(data);authStore.set('auth_email',email);
+    if(email===PROFE_EMAIL){authStore.set('rol','profe');await initProfe();return;}
     const ok=await entrarComoAlumno(email,data.user);
-    if(!ok){sessionStorage.clear();authMostrarError('login-error','No encontramos tu ficha de alumno. Escribile a tu entrenador.');}
+    if(!ok){authStore.clear();authMostrarError('login-error','No encontramos tu ficha de alumno. Escribile a tu entrenador.');}
   }catch(e){console.error(e);authMostrarError('login-error','Error de conexión. Revisá internet y probá de nuevo.');}
   finally{_authOcupado=false;authBoton('btn-login',false);}
 }
@@ -1782,16 +1793,16 @@ async function doRegister(){
     if(avatarElegido){try{localStorage.setItem('avatar_'+email,avatarElegido);}catch(e){}}
     if(data.access_token){
       // La cuenta queda abierta: entra directo, sin volver a escribir la contraseña
-      authSave(data);sessionStorage.setItem('auth_email',email);
+      authSave(data);authStore.set('auth_email',email);
       const cli=await asegurarFichaAlumno(email,data.user);
       if(cli&&avatarValido(avatarElegido)){try{await dbPatch('clientes',cli.id,{avatar:avatarElegido});cli.avatar=avatarElegido;}catch(e){/* se sincroniza al entrar */}}
       if(cli){
-        aCurrentCliente=cli;sessionStorage.setItem('rol','alumno');sessionStorage.setItem('cliente_id',cli.id);
+        aCurrentCliente=cli;authStore.set('rol','alumno');authStore.set('cliente_id',cli.id);
         ['reg-nombre','reg-email','reg-password','reg-edad','reg-objetivo'].forEach(id=>document.getElementById(id).value='');
         showToast('¡Cuenta creada! Bienvenido/a');
         await initAlumno();return;
       }
-      sessionStorage.clear();
+      authStore.clear();
     }
     // Sin sesión (por ejemplo, si se activa la confirmación por email): que ingrese a mano
     successEl.textContent=data.access_token?'Cuenta creada. Ingresá con tu email y contraseña.':'Cuenta creada. Revisá tu email para confirmarla y después ingresá.';
@@ -1803,7 +1814,7 @@ async function doRegister(){
 }
 function doLogout(){
   restStop();
-  sessionStorage.clear();aCurrentCliente=null;aEjercicios=[];aLogs=[];aSessionState={};
+  authStore.clear();aCurrentCliente=null;aEjercicios=[];aLogs=[];aSessionState={};
   const ls=document.getElementById('login-screen');
   ls.style.display='flex';ls.classList.remove('hidden');
   document.getElementById('panel-alumno').style.display='none';
@@ -4374,11 +4385,11 @@ function rutRenderFeedback(){
 
 // INIT
 window.onload = async () => {
-  const rol=sessionStorage.getItem('rol');const token=sessionStorage.getItem('auth_token');const email=sessionStorage.getItem('auth_email');
+  const rol=authStore.get('rol');const token=authStore.get('auth_token');const email=authStore.get('auth_email');
   if(rol&&token){
     if(rol==='profe'&&email===PROFE_EMAIL){await initProfe();}
     else if(rol==='alumno'){
-      const cid=sessionStorage.getItem('cliente_id');
+      const cid=authStore.get('cliente_id');
       if(cid){try{const clientes=await dbGet('clientes',`id=eq.${cid}&limit=1`);if(clientes.length){aCurrentCliente=clientes[0];await initAlumno();return;}}catch(e){}}
     }
   }
