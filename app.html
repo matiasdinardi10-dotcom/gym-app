@@ -1076,17 +1076,6 @@ button:active, .nav-btn:active { transform:scale(0.96); }
 .yt-bar a{color:var(--gold);font-weight:600}
 .yt-mini{background:none;font:inherit;cursor:pointer}
 .yt-ext{color:var(--gold);font-size:13px;text-decoration:none;font-weight:600}
-/* ════ DICTADO POR VOZ (micrófono en campos del profe) ════ */
-.i-mic { --ic:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M12 19v3%22/%3E%3Cpath d=%22M19 10v2a7 7 0 0 1-14 0v-2%22/%3E%3Crect x=%229%22 y=%222%22 width=%226%22 height=%2213%22 rx=%223%22/%3E%3C/svg%3E"); }
-.dictar-wrap { position:relative; }
-.dictar-wrap > input, .dictar-wrap > textarea { padding-right:46px !important; }
-.dictar-btn { position:absolute; right:5px; top:5px; width:34px; height:34px; border-radius:50%; border:1px solid var(--border-strong); background:var(--surface-2); color:var(--text2); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; touch-action:manipulation; z-index:2; }
-.dictar-btn .i { width:16px; height:16px; }
-.dictar-btn.on { background:var(--red); border-color:var(--red); color:#0B0B0B; animation:dictarPulso 1.2s ease-in-out infinite; }
-@keyframes dictarPulso { 0%,100%{opacity:1} 50%{opacity:0.6} }
-.dictar-estado { display:none; font-family:var(--font-mono); font-size:11px; color:var(--red); letter-spacing:0.06em; text-transform:uppercase; margin:-2px 0 8px 4px; }
-.dictar-estado.on { display:block; }
-@media (prefers-reduced-motion:reduce){ .dictar-btn.on { animation:none; } }
 </style>
 </head>
 <body>
@@ -1401,6 +1390,10 @@ button:active, .nav-btn:active { transform:scale(0.96); }
       <div class="section-title" id="pl-form-title">Nueva plantilla</div>
       <input class="form-input" id="pl-nombre" placeholder="Nombre (ej: Día 1 - Pecho y tríceps)" />
       <datalist id="pl-bib-dl"></datalist>
+      <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin:6px 0 8px;font-family:var(--font-display)">Elegir por grupo muscular</div>
+      <div class="grp-chips circ-grp-chips" id="pl-grp-chips"></div>
+      <div id="pl-grp-lista" class="circ-grp-lista" style="display:none"></div>
+      <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;font-family:var(--font-display)">Ejercicios de la plantilla</div>
       <div id="pl-ex-list"></div>
       <button class="btn-add-item" onclick="plAddEx()">+ Agregar ejercicio</button>
       <div style="font-size:12px;color:var(--text2);margin:12px 0 4px">Asignar a alumnos</div>
@@ -4597,6 +4590,7 @@ async function plLoad(){
   plRenderList();
 }
 function plRenderEx(){
+  plGrpRender();
   document.getElementById('pl-ex-list').innerHTML=plEjs.map((e,i)=>`<div class="bib-item" style="flex-direction:column;align-items:stretch;gap:6px">
     <div style="display:flex;gap:6px;align-items:flex-start">
       <div class="autocomplete-wrap" style="flex:1;margin:0">
@@ -4609,7 +4603,36 @@ function plRenderEx(){
     <input class="form-input" style="margin:0" placeholder="Link de video" value="${plEsc(e.link)}" oninput="plSetEx(${i},'link',this.value)">
   </div>`).join('');
 }
-function plSetEx(i,k,v){plEjs[i][k]=v;}
+function plSetEx(i,k,v){plEjs[i][k]=v;if(k==='nombre')plGrpRender();}
+// ── Plantillas: elegir ejercicios por grupo muscular (tocar = sumar a la plantilla; tocar de nuevo = sacar) ──
+let plGrupo=null;
+function plGrpRender(){
+  const chips=document.getElementById('pl-grp-chips');if(!chips)return;
+  const cuenta={};pBiblioteca.forEach(b=>{const g=grupoDe(b);cuenta[g]=(cuenta[g]||0)+1;});
+  const usados=plEjs.map(e=>_norm((e.nombre||'').trim())).filter(Boolean);const sel={};
+  pBiblioteca.forEach(b=>{if(usados.includes(_norm(b.nombre))){const g=grupoDe(b);sel[g]=(sel[g]||0)+1;}});
+  const grupos=GRUPOS.filter(g=>cuenta[g]);
+  chips.innerHTML=grupos.length?grupos.map(g=>{const i=GRUPOS.indexOf(g);
+    return `<button type="button" class="grp-chip${plGrupo===g?' active':''}" onclick="plGrupo=plGrupo===GRUPOS[${i}]?null:GRUPOS[${i}];plGrpRender()">${escHtml(grupoCorto(g))}${sel[g]?` <b class="grp-badge">${sel[g]}</b>`:''}</button>`;}).join(''):'<div class="sheet-note">Tu biblioteca está vacía.</div>';
+  const lista=document.getElementById('pl-grp-lista');
+  if(!plGrupo){lista.style.display='none';lista.innerHTML='';return;}
+  const items=pBiblioteca.filter(b=>grupoDe(b)===plGrupo).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  lista.innerHTML=items.map(b=>{const on=usados.includes(_norm(b.nombre));
+    return `<button type="button" class="qr-item${on?' sel':''}" onclick="plGrpToggle(${b.id})"><span class="qr-check">${on?'<span class="i i-check"></span>':''}</span><span class="qr-name">${escHtml(b.nombre)}</span>${b.link_youtube?'<span class="i i-play qr-yt"></span>':''}</button>`;}).join('');
+  lista.style.display='block';
+}
+function plGrpToggle(bid){
+  const b=pBiblioteca.find(x=>x.id===bid);if(!b)return;
+  const n=_norm(b.nombre);
+  const ya=plEjs.findIndex(e=>_norm((e.nombre||'').trim())===n);
+  if(ya>=0){plEjs.splice(ya,1);if(!plEjs.length)plEjs.push({nombre:'',series:'',link:''});}
+  else{
+    const libre=plEjs.findIndex(e=>!(e.nombre||'').trim()&&!(e.series||'').trim()&&!(e.link||'').trim());
+    const nuevo={nombre:b.nombre,series:'',link:b.link_youtube||''};
+    if(libre>=0)plEjs[libre]=nuevo;else plEjs.push(nuevo);
+  }
+  plRenderEx();
+}
   function plAc(i,val){
   const list=document.getElementById('pl-ac-'+i);if(!list)return;
   if(!val||val.length<2){list.style.display='none';return;}
@@ -4639,7 +4662,7 @@ function plRenderList(){
   }).join('');
 }
 function plReset(){
-  plEditingId=null;plEjs=[{nombre:'',series:'',link:''}];plClientes=[];
+  plEditingId=null;plGrupo=null;plEjs=[{nombre:'',series:'',link:''}];plClientes=[];
   document.getElementById('pl-nombre').value='';
   document.getElementById('pl-form-title').textContent='Nueva plantilla';
   document.getElementById('pl-cancel').style.display='none';
@@ -5281,57 +5304,6 @@ function timerVibrate(){ sonidoFase(timerState.phase); try{if(navigator.vibrate)
 function timerCountdownBeep(){
   if(!sfx('corto',0.9))playBeep(880,0.18,0.7,0); // pitido de los últimos 3 segundos ("3, 2, 1")
 }
-
-// ════ DICTADO POR VOZ ════
-// Micrófono en los campos de texto del profe (nombre e indicaciones del ejercicio, circuito, plantilla).
-// Usa el reconocimiento de voz del navegador (Chrome, Edge, Safari; necesita internet). Si el navegador
-// no lo tiene (Firefox), el botón no aparece. Lo dictado se SUMA a lo que ya había escrito.
-const DICTAR_CAMPOS=['ex-f-name','ex-f-nota','ex-f-name-b','ex-f-nota-b','edit-ex-f-name','edit-ex-f-nota',
-  'circ-f-nombre','circ-f-modalidad','edit-circ-f-nombre','edit-circ-f-modalidad','pl-nombre'];
-const _DictarSR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let _dictar=null; // {rec, id}
-function dictarMarcar(id,on){
-  document.querySelector(`.dictar-btn[data-for="${id}"]`)?.classList.toggle('on',on);
-  document.getElementById('dictar-est-'+id)?.classList.toggle('on',on);
-}
-function dictarParar(){try{_dictar?.rec.stop();}catch(e){}}
-function dictarToggle(id){
-  if(_dictar&&_dictar.id===id){dictarParar();return;}
-  if(_dictar){try{_dictar.rec.abort();}catch(e){}dictarMarcar(_dictar.id,false);_dictar=null;}
-  const el=document.getElementById(id);if(!el||!_DictarSR)return;
-  const base=el.value.replace(/\s+$/,'');
-  const rec=new _DictarSR();rec.lang='es-UY';rec.continuous=true;rec.interimResults=true;
-  const yo={rec,id};_dictar=yo;dictarMarcar(id,true);
-  rec.onresult=e=>{
-    if(!el.offsetParent){dictarParar();return;} // se cerró la ventana: no seguir escribiendo
-    let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
-    t=t.trim();if(t&&(!base||/[.!?:]$/.test(base)))t=t.charAt(0).toUpperCase()+t.slice(1);
-    el.value=(base&&t?base+' ':base)+t;
-    el.dispatchEvent(new Event('input',{bubbles:true})); // así el nombre busca en la biblioteca
-  };
-  rec.onerror=e=>{
-    if(e.error==='not-allowed'||e.error==='service-not-allowed')showToast('Permití el micrófono para dictar',true);
-    else if(e.error==='network')showToast('Para dictar hace falta internet',true);
-  };
-  rec.onend=()=>{dictarMarcar(id,false);if(_dictar===yo)_dictar=null;};
-  try{rec.start();}catch(e){dictarMarcar(id,false);_dictar=null;}
-}
-function dictarInit(){
-  if(!_DictarSR)return;
-  DICTAR_CAMPOS.forEach(id=>{
-    const el=document.getElementById(id);if(!el||el.parentElement.classList.contains('dictar-wrap'))return;
-    const w=document.createElement('div');w.className='dictar-wrap';
-    el.parentNode.insertBefore(w,el);w.appendChild(el);
-    const b=document.createElement('button');b.type='button';b.className='dictar-btn';b.dataset.for=id;
-    b.setAttribute('aria-label','Dictar con la voz');b.innerHTML='<span class="i i-mic"></span>';
-    b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();dictarToggle(id);});
-    w.appendChild(b);
-    const est=document.createElement('div');est.className='dictar-estado';est.id='dictar-est-'+id;
-    est.textContent='● Escuchando… tocá para parar';
-    w.parentNode.insertBefore(est,w.nextSibling);
-  });
-}
-dictarInit();
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
