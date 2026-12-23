@@ -1076,17 +1076,6 @@ button:active, .nav-btn:active { transform:scale(0.96); }
 .yt-bar a{color:var(--gold);font-weight:600}
 .yt-mini{background:none;font:inherit;cursor:pointer}
 .yt-ext{color:var(--gold);font-size:13px;text-decoration:none;font-weight:600}
-/* ════ DICTADO POR VOZ (micrófono en campos del profe) ════ */
-.i-mic { --ic:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M12 19v3%22/%3E%3Cpath d=%22M19 10v2a7 7 0 0 1-14 0v-2%22/%3E%3Crect x=%229%22 y=%222%22 width=%226%22 height=%2213%22 rx=%223%22/%3E%3C/svg%3E"); }
-.dictar-wrap { position:relative; }
-.dictar-wrap > input, .dictar-wrap > textarea { padding-right:46px !important; }
-.dictar-btn { position:absolute; right:5px; top:5px; width:34px; height:34px; border-radius:50%; border:1px solid var(--border-strong); background:var(--surface-2); color:var(--text2); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; touch-action:manipulation; z-index:2; }
-.dictar-btn .i { width:16px; height:16px; }
-.dictar-btn.on { background:var(--red); border-color:var(--red); color:#0B0B0B; animation:dictarPulso 1.2s ease-in-out infinite; }
-@keyframes dictarPulso { 0%,100%{opacity:1} 50%{opacity:0.6} }
-.dictar-estado { display:none; font-family:var(--font-mono); font-size:11px; color:var(--red); letter-spacing:0.06em; text-transform:uppercase; margin:-2px 0 8px 4px; }
-.dictar-estado.on { display:block; }
-@media (prefers-reduced-motion:reduce){ .dictar-btn.on { animation:none; } }
 </style>
 </head>
 <body>
@@ -5281,57 +5270,6 @@ function timerVibrate(){ sonidoFase(timerState.phase); try{if(navigator.vibrate)
 function timerCountdownBeep(){
   if(!sfx('corto',0.9))playBeep(880,0.18,0.7,0); // pitido de los últimos 3 segundos ("3, 2, 1")
 }
-
-// ════ DICTADO POR VOZ ════
-// Micrófono en los campos de texto del profe (nombre e indicaciones del ejercicio, circuito, plantilla).
-// Usa el reconocimiento de voz del navegador (Chrome, Edge, Safari; necesita internet). Si el navegador
-// no lo tiene (Firefox), el botón no aparece. Lo dictado se SUMA a lo que ya había escrito.
-const DICTAR_CAMPOS=['ex-f-name','ex-f-nota','ex-f-name-b','ex-f-nota-b','edit-ex-f-name','edit-ex-f-nota',
-  'circ-f-nombre','circ-f-modalidad','edit-circ-f-nombre','edit-circ-f-modalidad','pl-nombre'];
-const _DictarSR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let _dictar=null; // {rec, id}
-function dictarMarcar(id,on){
-  document.querySelector(`.dictar-btn[data-for="${id}"]`)?.classList.toggle('on',on);
-  document.getElementById('dictar-est-'+id)?.classList.toggle('on',on);
-}
-function dictarParar(){try{_dictar?.rec.stop();}catch(e){}}
-function dictarToggle(id){
-  if(_dictar&&_dictar.id===id){dictarParar();return;}
-  if(_dictar){try{_dictar.rec.abort();}catch(e){}dictarMarcar(_dictar.id,false);_dictar=null;}
-  const el=document.getElementById(id);if(!el||!_DictarSR)return;
-  const base=el.value.replace(/\s+$/,'');
-  const rec=new _DictarSR();rec.lang='es-UY';rec.continuous=true;rec.interimResults=true;
-  const yo={rec,id};_dictar=yo;dictarMarcar(id,true);
-  rec.onresult=e=>{
-    if(!el.offsetParent){dictarParar();return;} // se cerró la ventana: no seguir escribiendo
-    let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
-    t=t.trim();if(t&&(!base||/[.!?:]$/.test(base)))t=t.charAt(0).toUpperCase()+t.slice(1);
-    el.value=(base&&t?base+' ':base)+t;
-    el.dispatchEvent(new Event('input',{bubbles:true})); // así el nombre busca en la biblioteca
-  };
-  rec.onerror=e=>{
-    if(e.error==='not-allowed'||e.error==='service-not-allowed')showToast('Permití el micrófono para dictar',true);
-    else if(e.error==='network')showToast('Para dictar hace falta internet',true);
-  };
-  rec.onend=()=>{dictarMarcar(id,false);if(_dictar===yo)_dictar=null;};
-  try{rec.start();}catch(e){dictarMarcar(id,false);_dictar=null;}
-}
-function dictarInit(){
-  if(!_DictarSR)return;
-  DICTAR_CAMPOS.forEach(id=>{
-    const el=document.getElementById(id);if(!el||el.parentElement.classList.contains('dictar-wrap'))return;
-    const w=document.createElement('div');w.className='dictar-wrap';
-    el.parentNode.insertBefore(w,el);w.appendChild(el);
-    const b=document.createElement('button');b.type='button';b.className='dictar-btn';b.dataset.for=id;
-    b.setAttribute('aria-label','Dictar con la voz');b.innerHTML='<span class="i i-mic"></span>';
-    b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();dictarToggle(id);});
-    w.appendChild(b);
-    const est=document.createElement('div');est.className='dictar-estado';est.id='dictar-est-'+id;
-    est.textContent='● Escuchando… tocá para parar';
-    w.parentNode.insertBefore(est,w.nextSibling);
-  });
-}
-dictarInit();
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
